@@ -33,7 +33,7 @@ An approval should refer to one exact request. Imagine Riley asks permission to 
 
 The request object therefore freezes its arguments. It also freezes nested dictionaries and lists, not just the outside dictionary.
 
-The approval controller also re-checks the request through its own gateway. It does not accept a decision object supplied by the caller. Before issuing a token, it calls a trusted UI callback with the exact request and decision. That callback must show the proposal and collect the user's actual response; it must not simply pass along a boolean produced by the AI.
+The approval controller also re-checks the request through its own gateway. It does not accept a decision object supplied by the caller. Before issuing a token, it calls a trusted UI callback with the exact request and decision. That callback must show the proposal and collect the user's actual response; it must not simply pass along a boolean produced by the AI. After the user responds, the controller checks policy again. This matters because a request might become disallowed while a confirmation dialog is open.
 
 A frozen outer dictionary with a mutable list inside is not truly immutable.
 
