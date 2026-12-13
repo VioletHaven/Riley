@@ -57,9 +57,9 @@ The repository's GitHub Actions tests do not validate the user's local Windows i
 
 ## Current verification
 
-GitHub Actions run `49053407409` completed successfully:
+GitHub Actions run `49053581441` completed successfully:
 - Python syntax compilation;
-- all 105 repository unit tests (after the latest approval revalidation change passes CI);
+- all 105 repository unit tests (including the post-confirmation policy revalidation change);
 - browser JavaScript syntax checks.
 
 The suite includes the symlink read-grant tests, audited authorization service tests, and controller-owned gateway re-evaluation / trusted confirmation callback tests. Passing tests are not a penetration test and do not establish that the gateway is integrated into Core.
