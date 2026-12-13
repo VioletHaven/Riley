@@ -7,7 +7,7 @@ must re-evaluate policy and use a separately reviewed executor.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 import hashlib
 import hmac
@@ -170,27 +170,31 @@ class TrustedApprovalController:
         self,
         store: ApprovalStore,
         gateway: AuthorizationGateway,
+        *,
+        confirm: Callable[[ActionRequest, AuthorizationDecision], bool],
     ) -> None:
         if not isinstance(store, ApprovalStore):
             raise TypeError("An ApprovalStore is required")
         if not isinstance(gateway, AuthorizationGateway):
             raise TypeError("An AuthorizationGateway is required")
+        if not callable(confirm):
+            raise TypeError("A trusted UI confirmation callback is required")
         self._store = store
         self._gateway = gateway
+        self._confirm = confirm
 
-    def approve(
-        self,
-        request: ActionRequest,
-        *,
-        user_confirmed: bool = False,
-    ) -> str:
-        """Re-evaluate the request, then issue only after trusted UI confirmation."""
+    def approve(self, request: ActionRequest) -> str:
+        """Re-evaluate, then ask the trusted UI to confirm the exact request.
 
-        if user_confirmed is not True:
-            raise PermissionError("Explicit trusted UI confirmation is required")
+        The callback must display the proposal and obtain a real user response.
+        Never wire it to model output or a model-facing tool.
+        """
+
         # Never trust a caller-supplied decision object: it could be fabricated.
         # Re-evaluate against the controller's own gateway at approval time.
         decision = self._gateway.evaluate(request)
         if decision.decision != "ask" or decision.requires_approval is not True:
             raise PermissionError("The current gateway decision does not require approval")
+        if self._confirm(request, decision) is not True:
+            raise PermissionError("Trusted UI confirmation was not granted")
         return self._store._issue(request, decision)
