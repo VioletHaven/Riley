@@ -21,6 +21,7 @@ from riley.authorization import (
     MAX_REQUEST_LIFETIME_SECONDS,
     ActionRequest,
     AuthorizationDecision,
+    AuthorizationGateway,
 )
 
 MAX_APPROVAL_LIFETIME_SECONDS = 60
@@ -165,20 +166,31 @@ class ApprovalStore:
 class TrustedApprovalController:
     """UI-side facade; do not pass this object to model-facing capabilities."""
 
-    def __init__(self, store: ApprovalStore) -> None:
+    def __init__(
+        self,
+        store: ApprovalStore,
+        gateway: AuthorizationGateway,
+    ) -> None:
         if not isinstance(store, ApprovalStore):
             raise TypeError("An ApprovalStore is required")
+        if not isinstance(gateway, AuthorizationGateway):
+            raise TypeError("An AuthorizationGateway is required")
         self._store = store
+        self._gateway = gateway
 
     def approve(
         self,
         request: ActionRequest,
-        decision: AuthorizationDecision,
         *,
         user_confirmed: bool = False,
     ) -> str:
-        """Issue a token only after the trusted UI confirms the exact proposal."""
+        """Re-evaluate the request, then issue only after trusted UI confirmation."""
 
         if user_confirmed is not True:
             raise PermissionError("Explicit trusted UI confirmation is required")
+        # Never trust a caller-supplied decision object: it could be fabricated.
+        # Re-evaluate against the controller's own gateway at approval time.
+        decision = self._gateway.evaluate(request)
+        if decision.decision != "ask" or decision.requires_approval is not True:
+            raise PermissionError("The current gateway decision does not require approval")
         return self._store._issue(request, decision)
