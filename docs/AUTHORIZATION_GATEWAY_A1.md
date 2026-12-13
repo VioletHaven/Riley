@@ -46,7 +46,7 @@ The new `riley/audit.py` module adds a separate SQLite audit log with a delibera
 - Exposes append and list operations only; duplicate event IDs are rejected.
 - Uses a file-backed SQLite database so records persist across instances.
 
-This audit log is not yet connected to authorization decisions or action execution. It is a tested storage prototype, not proof that every Riley action is currently audited.
+This audit log is not yet connected to authorization decisions or action execution. It is append-only through this module's API, not a tamper-proof ledger; file permissions, backups, and retention need review before integration.
 
 ## Important safety boundary
 
@@ -94,9 +94,9 @@ These steps give us small, testable pieces without changing the running applicat
 - overlong and unrepresentable request rejection;
 - concurrent consumption, ensuring only one caller succeeds.
 
-`tests/test_audit.py` covers persistence, ordering, duplicate IDs, input validation, metadata-only fields, and bounded listing.
+`tests/test_audit.py` contains 15 tests covering persistence, ordering, duplicate IDs, input validation, metadata-only fields, and bounded listing.
 
-The 74-test run validated the decision and approval prototypes before the audit module was added. The audit tests are now included in the branch and must pass a fresh full-suite run before the expanded set of prototypes is called validated.
+The latest GitHub Actions run passed all **89 repository tests** (40 existing, 18 authorization, 16 approval, and 15 audit tests), as well as Python syntax and browser JavaScript syntax checks. These tests verify isolated decision, approval, and audit components only; they do not prove that Core execution routes use them.
 
 ## Run the tests
 
