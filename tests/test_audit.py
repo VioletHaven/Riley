@@ -67,6 +67,11 @@ class AuditLogTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.event(decision="maybe")
 
+    def test_decision_allowed_status_is_supported(self):
+        event = self.event(status="decision_allowed")
+        self.log.record(event)
+        self.assertEqual(self.log.list_events(), [event])
+
     def test_unknown_status_is_rejected(self):
         with self.assertRaises(ValueError):
             self.event(status="probably_done")
