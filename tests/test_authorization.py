@@ -65,6 +65,23 @@ class AuthorizationGatewayTests(unittest.TestCase):
         self.assertEqual(result.decision, "deny")
         self.assertIn("outside", result.reason.lower())
 
+    def test_symlink_escape_is_denied(self):
+        outside = Path(self.tmp.name) / "outside"
+        outside.mkdir()
+        link = self.workspace / "linked"
+        try:
+            link.symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlinks are unavailable in this environment")
+        result = self.gateway.evaluate(self.request(target="linked/secret.txt"))
+        self.assertEqual(result.decision, "deny")
+
+    def test_missing_workspace_is_denied(self):
+        missing = self.workspace / "does-not-exist"
+        gateway = AuthorizationGateway(str(missing), clock=lambda: 100.0)
+        result = gateway.evaluate(self.request())
+        self.assertEqual(result.decision, "deny")
+
     def test_unknown_capability_is_denied(self):
         result = self.gateway.evaluate(self.request(capability="computer.run_shell"))
         self.assertEqual(result.decision, "deny")
@@ -113,6 +130,17 @@ class AuthorizationGatewayTests(unittest.TestCase):
         )
         self.assertEqual(result.decision, "deny")
         self.assertEqual(result.reason, "Request lifetime is too long")
+
+    def test_unrepresentable_timestamp_is_denied(self):
+        huge_timestamp = 10**1000
+        result = self.gateway.evaluate(
+            self.request(
+                created_at=huge_timestamp,
+                expires_at=huge_timestamp + 1,
+            )
+        )
+        self.assertEqual(result.decision, "deny")
+        self.assertEqual(result.reason, "Invalid request lifetime")
 
     def test_empty_target_is_denied(self):
         result = self.gateway.evaluate(self.request(target=""))
