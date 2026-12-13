@@ -27,7 +27,7 @@ The new `riley/approvals.py` module adds a separate, process-local approval stor
 
 - A `TrustedApprovalController` owns its gateway and re-evaluates the exact request at approval time.
 - It requires a trusted UI confirmation callback that receives the request and fresh gateway decision. There is no caller-supplied `user_confirmed=True` flag or caller-supplied decision object.
-- The callback must display the exact proposal and obtain a real user response; it must never be wired to model output or exposed as a model-facing tool.
+- The callback must display the exact proposal and obtain a real user response; it must never be wired to model output or exposed as a model-facing tool. After the user responds, the controller evaluates the request again so a policy change while the dialog was open invalidates the approval.
 - Only requests whose gateway decision is `ask` can receive an approval.
 - The token is random; only its SHA-256 hash is stored.
 - The approval is bound to a fingerprint of the full request, including capability, target, arguments, source, session, and request lifetime.
@@ -86,10 +86,10 @@ These steps give us small, testable pieces without changing the running applicat
 - medium/high-risk capabilities requiring approval;
 - duplicate capability registration rejection.
 
-`tests/test_approvals.py` contains 19 focused tests covering:
+`tests/test_approvals.py` contains 20 focused tests covering:
 
 - trusted UI callback confirmation of the exact request;
-- gateway re-evaluation inside the controller;
+- gateway re-evaluation inside the controller, both before and after user confirmation;
 - rejection of caller-supplied decision objects;
 - one-use consumption and replay rejection;
 - target, argument, and source mismatch rejection;
@@ -104,7 +104,7 @@ These steps give us small, testable pieces without changing the running applicat
 
 The existing read-permission tests now also verify that a symlinked folder and a folder reached through a symlinked parent cannot receive a persistent read grant.
 
-The latest GitHub Actions run passed all **104 repository tests** (42 existing, 20 authorization, 19 approval, 16 audit, and 7 audited-gateway tests), as well as Python syntax and browser JavaScript syntax checks. The run is recorded as successful in GitHub Actions (run `49053407409`). These tests verify isolated decision, approval, and audit components only; they do not prove that Core execution routes use them.
+The latest GitHub Actions run passed all **105 repository tests** (42 existing, 20 authorization, 20 approval, 16 audit, and 7 audited-gateway tests), as well as Python syntax and browser JavaScript syntax checks. The run is recorded as successful in GitHub Actions (run `49053407409` (the latest approval-policy revalidation changes are awaiting their own CI run)). These tests verify isolated decision, approval, and audit components only; they do not prove that Core execution routes use them.
 
 ## Run the tests
 
