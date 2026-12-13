@@ -107,6 +107,13 @@ class AuthorizationGatewayTests(unittest.TestCase):
         )
         self.assertEqual(result.decision, "deny")
 
+    def test_request_lifetime_is_bounded(self):
+        result = self.gateway.evaluate(
+            self.request(created_at=90.0, expires_at=211.0)
+        )
+        self.assertEqual(result.decision, "deny")
+        self.assertEqual(result.reason, "Request lifetime is too long")
+
     def test_empty_target_is_denied(self):
         result = self.gateway.evaluate(self.request(target=""))
         self.assertEqual(result.decision, "deny")
@@ -129,6 +136,36 @@ class AuthorizationGatewayTests(unittest.TestCase):
         result = gateway.evaluate(self.request())
         self.assertEqual(result.decision, "deny")
         self.assertEqual(result.reason, "Capability is disabled")
+
+    def test_medium_or_high_risk_capability_requires_approval(self):
+        registry = CapabilityRegistry(
+            (
+                Capability(
+                    name="workspace.file.read",
+                    policy_action="workspace.read",
+                    risk="high",
+                ),
+            )
+        )
+        gateway = AuthorizationGateway(
+            str(self.workspace),
+            registry,
+            clock=lambda: 100.0,
+        )
+        result = gateway.evaluate(self.request())
+        self.assertEqual(result.decision, "ask")
+        self.assertTrue(result.requires_approval)
+
+    def test_request_arguments_are_frozen(self):
+        arguments = {"content": "original"}
+        request = self.request(
+            capability="workspace.file.write",
+            arguments=arguments,
+        )
+        arguments["content"] = "changed"
+        self.assertEqual(request.arguments["content"], "original")
+        with self.assertRaises(TypeError):
+            request.arguments["content"] = "later change"
 
     def test_duplicate_capability_registration_is_rejected(self):
         capability = Capability(
