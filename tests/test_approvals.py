@@ -28,8 +28,17 @@ class ApprovalStoreTests(unittest.TestCase):
         workspace = Path(self.temp.name) / "workspace"
         workspace.mkdir()
         self.gateway = AuthorizationGateway(str(workspace), clock=self.clock)
-        self.controller = TrustedApprovalController(self.store, self.gateway)
+        self.confirmed_proposals = []
+        self.controller = TrustedApprovalController(
+            self.store,
+            self.gateway,
+            confirm=self.confirm_request,
+        )
         self.request = self.make_request()
+
+    def confirm_request(self, request, decision):
+        self.confirmed_proposals.append((request, decision))
+        return True
 
     def make_request(self, *, target="notes.txt", content="hello", expires_at=200.0):
         return ActionRequest(
@@ -46,15 +55,25 @@ class ApprovalStoreTests(unittest.TestCase):
     def approve(self, request=None):
         return self.controller.approve(
             self.request if request is None else request,
-            user_confirmed=True,
         )
 
-    def test_explicit_user_confirmation_is_required(self):
+    def test_trusted_ui_must_confirm_the_exact_request(self):
+        rejected = TrustedApprovalController(
+            self.store,
+            self.gateway,
+            confirm=lambda request, decision: False,
+        )
         with self.assertRaises(PermissionError):
-            self.controller.approve(
-                self.request,
-                user_confirmed=False,
-            )
+            rejected.approve(self.request)
+        self.assertEqual(len(self.confirmed_proposals), 0)
+
+    def test_confirmation_callback_receives_gateway_decision(self):
+        token = self.controller.approve(self.request)
+        self.assertEqual(len(self.confirmed_proposals), 1)
+        request, decision = self.confirmed_proposals[0]
+        self.assertIs(request, self.request)
+        self.assertEqual(decision.decision, "ask")
+        self.assertTrue(self.store.consume(token, self.request))
 
     def test_only_current_gateway_approval_decisions_can_be_approved(self):
         read_request = ActionRequest(
@@ -182,11 +201,23 @@ class ApprovalStoreTests(unittest.TestCase):
 
     def test_controller_requires_an_approval_store(self):
         with self.assertRaises(TypeError):
-            TrustedApprovalController(object(), self.gateway)
+            TrustedApprovalController(
+                object(),
+                self.gateway,
+                confirm=lambda request, decision: True,
+            )
+
+    def test_controller_requires_a_trusted_confirmation_callback(self):
+        with self.assertRaises(TypeError):
+            TrustedApprovalController(self.store, self.gateway, confirm=None)
 
     def test_controller_requires_its_own_gateway(self):
         with self.assertRaises(TypeError):
-            TrustedApprovalController(self.store, object())
+            TrustedApprovalController(
+                self.store,
+                object(),
+                confirm=lambda request, decision: True,
+            )
 
 
 if __name__ == "__main__":
