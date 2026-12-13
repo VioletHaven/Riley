@@ -46,7 +46,7 @@ The new `riley/audit.py` module adds a separate SQLite audit log with a delibera
 - Exposes append and list operations only; duplicate event IDs are rejected.
 - Uses a file-backed SQLite database so records persist across instances.
 
-This audit log is not yet connected to authorization decisions or action execution. It is append-only through this module's API, not a tamper-proof ledger; file permissions, backups, and retention need review before integration.
+The new `riley/authorization_service.py` module now connects gateway decisions to this audit log without executing actions. It records `allow`, `ask`, and `deny` outcomes using a short non-path target label, stable reason codes, and metadata only. The decision is returned only after the audit write succeeds; an audit-storage failure propagates and therefore blocks a caller from treating the decision as usable. This is still not connected to Core routes or action execution. The log is append-only through this module's API, not a tamper-proof ledger; file permissions, backups, and retention need review before integration.
 
 ## Important safety boundary
 
@@ -55,7 +55,7 @@ These are **not yet the complete runtime authorization gateway described in the 
 - They do not execute file operations or device actions.
 - They do not consult temporary or standing grants.
 - The approval controller is not connected to an actual trusted UI.
-- The audit log is not connected to Core routes.
+- The audited gateway is not connected to Core routes.
 - They are not connected to the browser, Home, or Holopad.
 - The existing Core file-read and file-write protections have not been replaced or modified.
 
@@ -95,9 +95,13 @@ These steps give us small, testable pieces without changing the running applicat
 - overlong and unrepresentable request rejection;
 - concurrent consumption, ensuring only one caller succeeds.
 
-`tests/test_audit.py` contains 15 tests covering persistence, ordering, duplicate IDs, input validation, metadata-only fields, and bounded listing.
+`tests/test_audit.py` contains 16 tests covering persistence, ordering, duplicate IDs, input validation, metadata-only fields, allowed-decision status, and bounded listing.
 
-The latest GitHub Actions run passed all **91 repository tests** (40 existing, 20 authorization, 16 approval, and 15 audit tests), as well as Python syntax and browser JavaScript syntax checks. The run is recorded as successful in GitHub Actions (run `49052494801`). These tests verify isolated decision, approval, and audit components only; they do not prove that Core execution routes use them. These tests verify isolated decision, approval, and audit components only; they do not prove that Core execution routes use them.
+`tests/test_authorization_service.py` contains 7 tests covering recorded allow/ask/deny outcomes, metadata-only logging, path-safe target labels, and fail-closed behavior when the audit store is unavailable.
+
+The existing read-permission tests now also verify that a symlinked folder and a folder reached through a symlinked parent cannot receive a persistent read grant.
+
+The latest GitHub Actions run passed all **101 repository tests** (42 existing, 20 authorization, 16 approval, 16 audit, and 7 audited-gateway tests), as well as Python syntax and browser JavaScript syntax checks. The run is recorded as successful in GitHub Actions (run `49053046946`). These tests verify isolated decision, approval, and audit components only; they do not prove that Core execution routes use them. These tests verify isolated decision, approval, and audit components only; they do not prove that Core execution routes use them.
 
 ## Run the tests
 
@@ -125,9 +129,9 @@ python -m unittest discover -s tests -v
 
 ## Next safe milestones
 
-1. Review the decision, approval, and audit prototypes.
+1. Review the decision, approval, and audit prototypes, including the new fail-closed audit wrapper.
 2. Design the trusted UI approval flow and verify it cannot be reached from model-facing tools.
-3. Connect the audit recorder to the gateway/executor with safe reason codes and redacted target labels.
+3. Keep the audited gateway isolated until a trusted UI/controller and executor boundary can be tested together.
 4. Only after those pieces are tested, integrate one low-risk read-only Core operation while keeping the existing path checks.
 5. Migrate file writes last, preserving preview, expiry, one-time use, and immediate path revalidation.
 
