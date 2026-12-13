@@ -39,7 +39,7 @@ Before enabling broader write access, design and test platform-appropriate descr
 
 ### 2. Trusted approval boundary
 
-The current browser prototype uses explicit confirmation dialogs and same-origin local API requests. The server's approval routes still accept a boolean approval field from the local browser request. The new approval controller is only a separate in-memory prototype and is not yet bound to a hardened trusted UI session.
+The current browser prototype uses explicit confirmation dialogs and same-origin local API requests. The server's approval routes still accept a boolean approval field from the local browser request. The isolated approval controller now re-evaluates requests through its own gateway and requires an injected confirmation callback. It no longer accepts a caller-supplied decision object or a boolean confirmation flag. The callback still must be implemented as a trusted UI that visibly presents the exact proposal; the controller is not connected to Core routes or a hardened browser session.
 
 Do not expose controller methods, confirmation flags, or approval-token issuance to model-facing tools. A future integration must bind the human confirmation to the exact request fingerprint and UI session, and must not allow model-generated content to manufacture confirmation.
 
@@ -57,12 +57,12 @@ The repository's GitHub Actions tests do not validate the user's local Windows i
 
 ## Current verification
 
-GitHub Actions run `49053046946` completed successfully:
+GitHub Actions run `49053407409` completed successfully:
 - Python syntax compilation;
-- all 101 repository unit tests;
+- all 104 repository unit tests;
 - browser JavaScript syntax checks.
 
-The suite includes the new symlink read-grant tests and audited authorization service tests. Passing tests are not a penetration test and do not establish that the gateway is integrated into Core.
+The suite includes the symlink read-grant tests, audited authorization service tests, and controller-owned gateway re-evaluation / trusted confirmation callback tests. Passing tests are not a penetration test and do not establish that the gateway is integrated into Core.
 
 ## Safe next steps
 
