@@ -40,7 +40,7 @@ This first step gives us a small, testable place to validate capability names, a
 
 ## Test coverage in this milestone
 
-The new test module covers:
+The new test module contains 18 focused tests covering:
 
 - allowed in-workspace read decisions;
 - write requests returning `ask`, without creating a file;
@@ -54,7 +54,7 @@ The new test module covers:
 - medium/high-risk capabilities requiring approval;
 - duplicate capability registration rejection.
 
-The test suite is also included in the GitHub Actions regression workflow. These tests verify the decision layer only; they do not prove that Core execution routes use it.
+The GitHub Actions run for this prototype passed all **58 repository tests** (40 existing tests plus 18 new authorization tests), as well as Python syntax and browser JavaScript syntax checks. These tests verify the decision layer only; they do not prove that Core execution routes use it.
 
 ## Run the tests
 
