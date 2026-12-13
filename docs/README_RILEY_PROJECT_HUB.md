@@ -1,8 +1,7 @@
 # Riley Project Hub
 
 Status date: 2026-12-13
-Working branch for Home/Holopad planning: `feature/riley-home-blueprint`
-Current scope: documentation and planning only; no new executable Riley code has been added on this branch.
+Planning branch: `feature/riley-home-blueprint`
 Current available budget: $0.
 Development pace: moderate, one small tested milestone at a time.
 
@@ -18,7 +17,7 @@ Development pace: moderate, one small tested milestone at a time.
 | Area | Status | Next meaningful step |
 |---|---|---|
 | Riley Core | Existing prototype | Verify local copy and run baseline tests (A0). |
-| Shared authorization gateway | Design/audit only | Design and test gateway without replacing existing safeguards (A1). |
+| Shared authorization gateway | Isolated A1 decision prototype on its own branch; not integrated | Design trusted approval and audit, then integrate one read-only operation (A2). |
 | Riley Desktop | Existing interface | Preserve its behavior while Core foundations are improved. |
 | Riley Home voice | Design only | Complete Core baseline, then optional manual push-to-talk layer. |
 | Home initiative and routines | Design only | Wait until voice and authorization foundations are ready. |
@@ -36,15 +35,24 @@ Development pace: moderate, one small tested milestone at a time.
 - [Home H1 voice design](RILEY_HOME_H1_VOICE_DESIGN.md) — first manual voice milestone.
 - [Holopad technical design](RILEY_HOLOPAD_TECHNICAL_DESIGN.md) — object inspection, workshop guidance, visuals, and projection.
 
+## Remote implementation experiment
+
+The first authorization code prototype is isolated on [`feature/shared-authorization-gateway`](https://github.com/VioletHaven/Riley/tree/feature/shared-authorization-gateway).
+
+- `riley/authorization.py` defines a narrow capability registry, action request, decision result, and policy evaluator.
+- `tests/test_authorization.py` tests the decision layer.
+- [A1 prototype notes](https://github.com/VioletHaven/Riley/blob/feature/shared-authorization-gateway/docs/AUTHORIZATION_GATEWAY_A1.md) explain the design, tests, and limitations.
+
+This is not yet the runtime authorization gateway. It does not execute actions, issue or verify approvals, consult existing grants, write audit events, or connect to Core routes. Existing Core protections remain unchanged.
+
 ## Remote validation
 
-GitHub Actions now runs the existing validation workflow on this branch as well as the Core development branches:
+GitHub Actions runs Python syntax checks, the Python regression suite, and JavaScript syntax checks for the browser interfaces.
 
-- Python syntax compilation: `python -m compileall -q riley tests`
-- Python regression suite: `python -m unittest discover -s tests -v`
-- Browser JavaScript syntax checks: extracts inline scripts from both HTML interfaces and checks them with Node.js.
-
-The first run on this branch passed Python syntax and all 40 Python tests. It exposed a bug in the workflow's script-extraction regular expression; that workflow check has been corrected. The corrected workflow is committed, but its successful rerun still needs confirmation. A green remote CI run does not replace testing Riley on the user's computer.
+- The Home/Holopad planning branch passed all checks on its latest validated planning commit.
+- The authorization prototype branch passed all checks with **55 Python tests**, including 15 new authorization tests.
+- The first workflow run exposed a faulty JavaScript extraction pattern; it was corrected, and the corrected workflow passed.
+- These are GitHub-hosted Linux checks. They do not replace running Riley on the user's computer or checking the local working tree.
 
 ## First desktop session checklist
 
@@ -68,10 +76,10 @@ If local files differ from GitHub, stop and reconcile the differences before ove
 ### Priority 0 — Required foundations
 - [ ] Verify local baseline and tests.
 - [ ] Map Core message, memory, and file-access paths.
-- [ ] Specify a shared authorization request and decision model.
-- [ ] Add gateway unit tests, including deny-by-default and approval replay/expiry.
+- [x] Build and remotely test the isolated A1 authorization decision prototype.
+- [ ] Design a trusted approval controller, one-use approvals, and audit outcomes.
 - [ ] Integrate one low-risk read-only operation through the gateway.
-- [ ] Preserve and test existing file-write preview safeguards.
+- [ ] Preserve and test existing file-write preview safeguards during any later migration.
 
 ### Priority 1 — First user-facing extensions
 - [ ] Optional manual push-to-talk voice input/output.
@@ -125,4 +133,4 @@ Keep explanations beginner-friendly. Introduce only the Python concepts needed f
 
 ## Next action
 
-When the user is back at the desktop, begin with the first desktop session checklist. Until then, remote work should remain limited to documentation, design review, repository inspection, and changes that can be validated safely in GitHub Actions.
+When the user is back at the desktop, begin with the first desktop session checklist. Until then, continue with isolated code prototypes, design review, repository inspection, and changes that can be validated safely in GitHub Actions.
