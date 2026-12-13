@@ -1,7 +1,9 @@
+import tempfile
 import threading
 import unittest
+from pathlib import Path
 
-from riley.authorization import ActionRequest, AuthorizationDecision
+from riley.authorization import ActionRequest, AuthorizationGateway
 from riley.approvals import (
     ApprovalStore,
     MAX_APPROVAL_LIFETIME_SECONDS,
@@ -21,16 +23,13 @@ class ApprovalStoreTests(unittest.TestCase):
     def setUp(self):
         self.clock = FakeClock()
         self.store = ApprovalStore(clock=self.clock)
-        self.controller = TrustedApprovalController(self.store)
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        workspace = Path(self.temp.name) / "workspace"
+        workspace.mkdir()
+        self.gateway = AuthorizationGateway(str(workspace), clock=self.clock)
+        self.controller = TrustedApprovalController(self.store, self.gateway)
         self.request = self.make_request()
-        self.decision = AuthorizationDecision(
-            decision="ask",
-            request_id="request-1",
-            capability="workspace.file.write",
-            target="notes.txt",
-            reason="User approval is required",
-            requires_approval=True,
-        )
 
     def make_request(self, *, target="notes.txt", content="hello", expires_at=200.0):
         return ActionRequest(
@@ -45,9 +44,10 @@ class ApprovalStoreTests(unittest.TestCase):
         )
 
     def approve(self, request=None, decision=None):
+        if decision is not None:
+            raise TypeError("The controller no longer accepts caller-supplied decisions")
         return self.controller.approve(
             self.request if request is None else request,
-            self.decision if decision is None else decision,
             user_confirmed=True,
         )
 
@@ -59,29 +59,27 @@ class ApprovalStoreTests(unittest.TestCase):
                 user_confirmed=False,
             )
 
-    def test_only_approval_required_decisions_can_be_approved(self):
-        denied = AuthorizationDecision(
-            decision="deny",
-            request_id="request-1",
-            capability="workspace.file.write",
+    def test_only_current_gateway_approval_decisions_can_be_approved(self):
+        read_request = ActionRequest(
+            request_id="read-request",
+            capability="workspace.file.read",
             target="notes.txt",
-            reason="Denied",
-            requires_approval=False,
+            arguments={},
+            source="desktop",
+            session_id="session-1",
+            created_at=90.0,
+            expires_at=200.0,
         )
         with self.assertRaises(PermissionError):
-            self.approve(decision=denied)
+            self.approve(request=read_request)
 
-    def test_decision_must_match_exact_request_identity(self):
-        mismatched = AuthorizationDecision(
-            decision="ask",
-            request_id="other-request",
-            capability="workspace.file.write",
-            target="notes.txt",
-            reason="Approval required",
-            requires_approval=True,
-        )
-        with self.assertRaises(ValueError):
-            self.approve(decision=mismatched)
+    def test_controller_does_not_accept_caller_supplied_decision(self):
+        with self.assertRaises(TypeError):
+            self.controller.approve(
+                self.request,
+                object(),
+                user_confirmed=True,
+            )
 
     def test_valid_approval_is_consumed_once(self):
         token = self.approve()
@@ -203,7 +201,7 @@ class ApprovalStoreTests(unittest.TestCase):
 
     def test_controller_requires_an_approval_store(self):
         with self.assertRaises(TypeError):
-            TrustedApprovalController(object())
+            TrustedApprovalController(object(), self.gateway)
 
 
 if __name__ == "__main__":
