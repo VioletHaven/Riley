@@ -7,15 +7,21 @@ must re-evaluate policy and use a separately reviewed executor.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 import hashlib
 import hmac
 import json
+import math
 import secrets
 import threading
 import time
 
-from riley.authorization import ActionRequest, AuthorizationDecision
+from riley.authorization import (
+    MAX_REQUEST_LIFETIME_SECONDS,
+    ActionRequest,
+    AuthorizationDecision,
+)
 
 MAX_APPROVAL_LIFETIME_SECONDS = 60
 
@@ -80,6 +86,37 @@ class ApprovalStore:
             or decision.target != request.target
         ):
             raise ValueError("Approval decision does not match the request")
+
+        text_fields = (
+            request.request_id,
+            request.capability,
+            request.target,
+            request.source,
+            request.session_id,
+        )
+        if any(not isinstance(value, str) or not value.strip() for value in text_fields):
+            raise ValueError("Request identity, source, session, and target are required")
+        if not isinstance(request.arguments, Mapping):
+            raise ValueError("Request arguments must be a mapping")
+
+        valid_timestamps = (
+            not isinstance(request.created_at, bool)
+            and not isinstance(request.expires_at, bool)
+            and isinstance(request.created_at, (int, float))
+            and isinstance(request.expires_at, (int, float))
+        )
+        if valid_timestamps:
+            try:
+                valid_timestamps = (
+                    math.isfinite(float(request.created_at))
+                    and math.isfinite(float(request.expires_at))
+                )
+            except (OverflowError, TypeError, ValueError):
+                valid_timestamps = False
+        if not valid_timestamps or request.expires_at <= request.created_at:
+            raise ValueError("Invalid request lifetime")
+        if request.expires_at - request.created_at > MAX_REQUEST_LIFETIME_SECONDS:
+            raise ValueError("Request lifetime is too long")
 
         now = self._clock()
         if request.created_at > now or request.expires_at <= now:
