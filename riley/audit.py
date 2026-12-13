@@ -53,18 +53,26 @@ class AuditEvent:
             if not isinstance(value, str) or not value.strip() or len(value) > max_length:
                 raise ValueError(f"Invalid audit field: {name}")
         if self.correlation_id is not None and (
-            not isinstance(self.correlation_id, str) or len(self.correlation_id) > 128
+            not isinstance(self.correlation_id, str)
+            or not self.correlation_id.strip()
+            or len(self.correlation_id) > 128
         ):
             raise ValueError("Invalid correlation_id")
-        if (
-            isinstance(self.occurred_at, bool)
-            or not isinstance(self.occurred_at, (int, float))
-            or not math.isfinite(float(self.occurred_at))
-        ):
+
+        valid_timestamp = (
+            not isinstance(self.occurred_at, bool)
+            and isinstance(self.occurred_at, (int, float))
+        )
+        if valid_timestamp:
+            try:
+                valid_timestamp = math.isfinite(float(self.occurred_at))
+            except (OverflowError, TypeError, ValueError):
+                valid_timestamp = False
+        if not valid_timestamp:
             raise ValueError("Invalid audit timestamp")
-        if self.decision not in DECISIONS:
+        if not isinstance(self.decision, str) or self.decision not in DECISIONS:
             raise ValueError("Invalid authorization decision")
-        if self.status not in STATUSES:
+        if not isinstance(self.status, str) or self.status not in STATUSES:
             raise ValueError("Invalid audit status")
         if self.duration_ms is not None and (
             isinstance(self.duration_ms, bool)
@@ -78,9 +86,12 @@ class AuditLog:
     """Append-only API for structured authorization metadata."""
 
     def __init__(self, db_path: str | Path) -> None:
+        if not isinstance(db_path, (str, Path)) or not str(db_path).strip():
+            raise ValueError("A database file path is required")
         self.db_path = str(db_path)
-        if self.db_path != ":memory:":
-            Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
+        if self.db_path == ":memory:":
+            raise ValueError("AuditLog requires a file-backed database")
+        Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
             db.execute(
                 """CREATE TABLE IF NOT EXISTS authorization_events (
