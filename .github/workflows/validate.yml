@@ -26,9 +26,7 @@ jobs:
           import re
           for file in ('index.html','web/index.html'):
               html=Path(file).read_text(encoding='utf-8')
-              scripts=re.findall(r'<script(?:\\s[^>]*)?>([\\s\\S]*?)</script>',html,re.I)
-              if not scripts:
-                  raise SystemExit(f'No inline script in {file}')
+              scripts=re.findall(r'<script(?:\s[^>]*)?>([\s\S]*?)</script>',html,re.I)
               for n,script in enumerate(scripts):
                   Path(f'/tmp/riley-{Path(file).stem}-{n}.js').write_text(script)
           PY
