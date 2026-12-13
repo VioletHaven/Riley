@@ -87,6 +87,25 @@ class HttpSmokeTests(unittest.TestCase):
         )
         self.assertEqual(status, 400)
 
+    def test_authenticated_get_succeeds_from_local_interface(self):
+        cookie = self.session_cookie()
+        status, _, _ = self.request(
+            "GET",
+            "/api/history",
+            headers={"Cookie": cookie},
+        )
+        self.assertEqual(status, 200)
+
+    def test_post_rejects_missing_origin_with_valid_session(self):
+        cookie = self.session_cookie()
+        status, _, _ = self.request(
+            "POST",
+            "/api/chat",
+            {"message": "hello"},
+            headers={"Cookie": cookie},
+        )
+        self.assertEqual(status, 400)
+
     def test_post_rejects_cross_origin_with_valid_session(self):
         cookie = self.session_cookie()
         with patch.object(self.core, "model_request") as model:
