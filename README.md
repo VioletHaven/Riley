@@ -4,9 +4,13 @@ Riley's original browser interface is preserved. The current Core development ba
 
 ## Current experiment: shared authorization gateway
 
-This branch, `feature/shared-authorization-gateway`, contains an isolated prototype for a shared capability decision layer and one-use approval tokens.
+This branch, `feature/shared-authorization-gateway`, contains isolated prototypes for a shared capability decision layer, one-use approvals, and audited decisions.
 
-- Read the [A1 authorization prototype notes](docs/AUTHORIZATION_GATEWAY_A1.md).
+- Read the [A1 authorization prototype notes](docs/AUTHORIZATION_GATEWAY_A1.md) and [A2 remote security review](docs/REMOTE_SECURITY_REVIEW_A2.md).
+- Request arguments are recursively immutable; approval tokens are bound to the complete request.
+- The trusted approval controller re-evaluates the request and requires a trusted UI confirmation callback; it does not accept a caller-supplied decision or boolean confirmation flag.
+- The audited gateway records allow/ask/deny metadata and fails closed if the audit write fails.
+- GitHub Actions passed 104 repository tests, Python syntax checks, and browser JavaScript syntax checks.
 - The prototype is not connected to Core's real file routes and does not execute actions.
 - Existing Core read/write safeguards remain unchanged.
 - Do not merge this branch until the trusted UI boundary and runtime integration have been reviewed and tested.
