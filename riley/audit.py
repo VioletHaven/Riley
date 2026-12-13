@@ -16,6 +16,7 @@ DECISIONS = frozenset({"allow", "ask", "deny"})
 STATUSES = frozenset(
     {
         "denied",
+        "decision_allowed",
         "approval_required",
         "approval_granted",
         "execution_started",
