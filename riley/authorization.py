@@ -1,0 +1,214 @@
+"""Shared authorization decision layer for Riley.
+
+This is an A1 prototype only: it evaluates requests but does not approve,
+execute, persist grants, or write audit events. Existing Core file protections
+remain authoritative until a separately tested integration replaces them.
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+import math
+import time
+from typing import Literal
+
+from riley.permissions import decide
+
+Decision = Literal["allow", "ask", "deny"]
+Risk = Literal["low", "medium", "high"]
+
+
+@dataclass(frozen=True)
+class Capability:
+    """An explicitly registered, narrow operation Riley may consider."""
+
+    name: str
+    policy_action: str
+    required_arguments: frozenset[str] = frozenset()
+    optional_arguments: frozenset[str] = frozenset()
+    argument_types: Mapping[str, type] = field(default_factory=dict)
+    enabled: bool = True
+    approval_required: bool = False
+    risk: Risk = "low"
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.name, str) or not self.name.strip():
+            raise ValueError("Capability name is required")
+        if not isinstance(self.policy_action, str) or not self.policy_action.strip():
+            raise ValueError("Capability policy action is required")
+        if self.required_arguments & self.optional_arguments:
+            raise ValueError("An argument cannot be both required and optional")
+        allowed = self.required_arguments | self.optional_arguments
+        if not set(self.argument_types).issubset(allowed):
+            raise ValueError("Argument types may only describe declared arguments")
+        if self.risk not in ("low", "medium", "high"):
+            raise ValueError("Invalid capability risk")
+
+
+class CapabilityRegistry:
+    """In-memory allowlist of capabilities; unknown names never inherit access."""
+
+    def __init__(self, capabilities: Iterable[Capability] = ()) -> None:
+        self._capabilities: dict[str, Capability] = {}
+        for capability in capabilities:
+            self.register(capability)
+
+    def register(self, capability: Capability) -> None:
+        if not isinstance(capability, Capability):
+            raise TypeError("Only Capability definitions may be registered")
+        if capability.name in self._capabilities:
+            raise ValueError(f"Capability already registered: {capability.name}")
+        self._capabilities[capability.name] = capability
+
+    def get(self, name: str) -> Capability | None:
+        return self._capabilities.get(name)
+
+
+@dataclass(frozen=True)
+class ActionRequest:
+    """A proposed action, including the exact target and validated arguments."""
+
+    request_id: str
+    capability: str
+    target: str
+    arguments: Mapping[str, object]
+    source: str
+    session_id: str
+    created_at: float
+    expires_at: float
+    correlation_id: str | None = None
+
+
+@dataclass(frozen=True)
+class AuthorizationDecision:
+    """A policy outcome only; 'allow' is not an execution token."""
+
+    decision: Decision
+    request_id: str
+    capability: str
+    target: str
+    reason: str
+    requires_approval: bool = False
+
+
+def default_registry() -> CapabilityRegistry:
+    """Return the deliberately small initial Core capability allowlist."""
+
+    return CapabilityRegistry(
+        (
+            Capability(
+                name="workspace.file.read",
+                policy_action="workspace.read",
+                risk="low",
+            ),
+            Capability(
+                name="workspace.file.write",
+                policy_action="workspace.write",
+                required_arguments=frozenset({"content"}),
+                argument_types={"content": str},
+                approval_required=True,
+                risk="medium",
+            ),
+        )
+    )
+
+
+class AuthorizationGateway:
+    """Validate a request and evaluate existing deny-by-default policy.
+
+    This class deliberately has no approval or execution method. A trusted
+    approval controller and a narrow executor must be designed separately.
+    """
+
+    def __init__(
+        self,
+        workspace: str,
+        registry: CapabilityRegistry | None = None,
+        *,
+        clock=time.time,
+    ) -> None:
+        self.workspace = workspace
+        self.registry = registry if registry is not None else default_registry()
+        self._clock = clock
+
+    @staticmethod
+    def _denied(request: ActionRequest, reason: str) -> AuthorizationDecision:
+        return AuthorizationDecision(
+            decision="deny",
+            request_id=request.request_id,
+            capability=request.capability,
+            target=request.target,
+            reason=reason,
+        )
+
+    def evaluate(self, request: ActionRequest) -> AuthorizationDecision:
+        """Return deny, ask, or allow without performing any side effect."""
+
+        if not isinstance(request, ActionRequest):
+            raise TypeError("An ActionRequest is required")
+
+        text_fields = (
+            request.request_id,
+            request.capability,
+            request.target,
+            request.source,
+            request.session_id,
+        )
+        if any(not isinstance(value, str) or not value.strip() for value in text_fields):
+            return self._denied(request, "Request identity, source, session, and target are required")
+        if not isinstance(request.arguments, Mapping):
+            return self._denied(request, "Arguments must be a mapping")
+        if (
+            isinstance(request.created_at, bool)
+            or isinstance(request.expires_at, bool)
+            or not isinstance(request.created_at, (int, float))
+            or not isinstance(request.expires_at, (int, float))
+            or not math.isfinite(request.created_at)
+            or not math.isfinite(request.expires_at)
+            or request.expires_at <= request.created_at
+        ):
+            return self._denied(request, "Invalid request lifetime")
+
+        now = self._clock()
+        if request.created_at > now or now >= request.expires_at:
+            return self._denied(request, "Request is not currently valid")
+
+        capability = self.registry.get(request.capability)
+        if capability is None:
+            return self._denied(request, "Unknown capability")
+        if not capability.enabled:
+            return self._denied(request, "Capability is disabled")
+
+        supplied = set(request.arguments)
+        allowed = capability.required_arguments | capability.optional_arguments
+        missing = capability.required_arguments - supplied
+        extra = supplied - allowed
+        if missing:
+            return self._denied(request, "Missing required arguments")
+        if extra:
+            return self._denied(request, "Unsupported arguments")
+        for name, expected_type in capability.argument_types.items():
+            if name in request.arguments and not isinstance(request.arguments[name], expected_type):
+                return self._denied(request, f"Invalid argument type: {name}")
+
+        policy = decide(
+            capability.policy_action,
+            target=request.target,
+            workspace=self.workspace,
+        )
+        if policy.decision == "deny":
+            return self._denied(request, policy.reason)
+
+        decision: Decision = policy.decision
+        requires_approval = decision == "ask" or capability.approval_required
+        if requires_approval and decision == "allow":
+            decision = "ask"
+
+        return AuthorizationDecision(
+            decision=decision,
+            request_id=request.request_id,
+            capability=request.capability,
+            target=request.target,
+            reason=policy.reason if not requires_approval else "User approval is required",
+            requires_approval=requires_approval,
+        )
