@@ -4,6 +4,7 @@ Policy storage only: this module never opens files. A trusted local controller
 must verify user approval before calling grant_folder(). Do not expose that
 method to the language model.
 """
+import os
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
@@ -32,8 +33,13 @@ class ReadPermissions:
             raise PermissionError("Trusted user confirmation required")
         if not isinstance(folder, str) or not folder:
             raise ValueError("A folder is required")
-        path = Path(folder).resolve(strict=True)
-        if not path.is_dir() or path.is_symlink():
+        raw_path = Path(folder)
+        # resolve() removes symlink components, so checking path.is_symlink()
+        # afterwards cannot detect that the user selected a symlink. Compare
+        # the normalized input path with its canonical destination instead.
+        path = raw_path.resolve(strict=True)
+        normalized_input = Path(os.path.abspath(raw_path))
+        if not path.is_dir() or normalized_input != path:
             raise ValueError("An existing, non-symlink folder is required")
         grant_id = uuid4().hex
         with db_session(self.db_path) as db:
