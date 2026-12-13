@@ -1,6 +1,12 @@
 # Riley — Hybrid AI Companion
 
-Riley's original browser interface is preserved. Development of the local-first hybrid AI core happens on `feature/riley-core-v0.1`; `main` remains the original baseline.
+Riley's original browser interface is preserved. The local-first hybrid AI core is developed on feature branches; `main` remains the original baseline.
+
+## Project hub
+
+The active planning and review branch is `feature/riley-home-blueprint`. Start with the [Riley Project Hub](docs/README_RILEY_PROJECT_HUB.md) for the current status, architecture, Home and Holopad designs, development roadmap, and first desktop-session checklist.
+
+The Home/Holopad branch currently adds design documentation only. It does not replace or modify the existing Core implementation.
 
 ## Run the development build
 
@@ -31,6 +37,8 @@ This is a **development prototype**. It is bound to loopback, not exposed to the
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+GitHub Actions runs the Python regression tests and browser-script syntax checks on the Core and Home/Holopad development branches.
 
 ### Current limitations
 
