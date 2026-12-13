@@ -32,6 +32,15 @@ class _ApprovalRecord:
     expires_at: float
 
 
+def _thaw_value(value: object) -> object:
+    """Convert frozen request arguments into deterministic JSON containers."""
+    if isinstance(value, Mapping):
+        return {key: _thaw_value(item) for key, item in value.items()}
+    if isinstance(value, tuple):
+        return [_thaw_value(item) for item in value]
+    return value
+
+
 def _fingerprint(request: ActionRequest) -> bytes:
     """Create a stable digest of every field that an approval is bound to."""
 
@@ -42,7 +51,7 @@ def _fingerprint(request: ActionRequest) -> bytes:
             "request_id": request.request_id,
             "capability": request.capability,
             "target": request.target,
-            "arguments": dict(request.arguments),
+            "arguments": _thaw_value(request.arguments),
             "source": request.source,
             "session_id": request.session_id,
             "created_at": request.created_at,
