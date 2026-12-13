@@ -1,0 +1,118 @@
+# Riley Project Hub
+
+Status date: 2026-12-12
+Working branch for Home/Holopad planning: `feature/riley-home-blueprint`
+Current scope: documentation and planning only; no new executable code has been added on this branch.
+Current available budget: $0.
+Development pace: moderate, one small tested milestone at a time.
+
+## Start here
+
+1. Read the [Beginner-Friendly Development Roadmap](RILEY_DEVELOPMENT_ROADMAP.md) for the overall order of work.
+2. Read the [Shared Architecture](RILEY_SHARED_ARCHITECTURE.md) to understand how Desktop, Home, and Holopad share one Core.
+3. Use the [Core Integration Audit](RILEY_CORE_INTEGRATION_AUDIT.md) to understand why the permission gateway must be handled carefully.
+4. Use the feature-specific designs below when we reach those milestones.
+
+## Current project status
+
+| Area | Status | Next meaningful step |
+|---|---|---|
+| Riley Core | Existing prototype | Verify local copy and run baseline tests (A0). |
+| Shared authorization gateway | Design/audit only | Design and test gateway without replacing existing safeguards (A1). |
+| Riley Desktop | Existing interface | Preserve its behavior while Core foundations are improved. |
+| Riley Home voice | Design only | Complete Core baseline, then optional manual push-to-talk layer. |
+| Home initiative and routines | Design only | Wait until voice and authorization foundations are ready. |
+| Smart-home integrations | Not connected | Evaluate Home Assistant only after gateway tests and local hardware review. |
+| Holopad image inspection | Design only | Start with user-selected images after Core baseline. |
+| Holopad diagrams / 3D | Planned | Build after image inspection is reliable. |
+| Physical projection | Long-term concept | Measure work area and hardware geometry before considering purchases. |
+
+## Design documents
+
+- [Development roadmap](RILEY_DEVELOPMENT_ROADMAP.md) — phased plan, learning approach, and acceptance criteria.
+- [Shared architecture](RILEY_SHARED_ARCHITECTURE.md) — one Core, capability gateway, interfaces, events, memory, and audit.
+- [Core integration audit](RILEY_CORE_INTEGRATION_AUDIT.md) — current permission-system gaps and safe migration order.
+- [Riley Home blueprint](RILEY_HOME_BLUEPRINT.md) — voice, initiative, routines, privacy, and home-device integration.
+- [Home H1 voice design](RILEY_HOME_H1_VOICE_DESIGN.md) — first manual voice milestone.
+- [Holopad technical design](RILEY_HOLOPAD_TECHNICAL_DESIGN.md) — object inspection, workshop guidance, visuals, and projection.
+
+## First desktop session checklist
+
+Do not start by installing packages, changing permissions, or rewriting code. First establish what is actually on the user's computer.
+
+- [ ] Open the existing local Riley project folder.
+- [ ] Check the current branch.
+- [ ] Check for uncommitted changes.
+- [ ] Preserve or back up local work before switching branches.
+- [ ] Compare the local branch and files with the intended GitHub branch.
+- [ ] Confirm Python version and active virtual environment.
+- [ ] Run the existing test suite without changing source.
+- [ ] Record the test summary and any failures.
+- [ ] Check available CPU, RAM, GPU, microphone, speakers, and camera.
+- [ ] Decide the first implementation task only after reviewing the baseline.
+
+If local files differ from GitHub, stop and reconcile the differences before overwriting or switching anything.
+
+## Prioritized backlog
+
+### Priority 0 — Required foundations
+- [ ] Verify local baseline and tests.
+- [ ] Map Core message, memory, and file-access paths.
+- [ ] Specify a shared authorization request and decision model.
+- [ ] Add gateway unit tests, including deny-by-default and approval replay/expiry.
+- [ ] Integrate one low-risk read-only operation through the gateway.
+- [ ] Preserve and test existing file-write preview safeguards.
+
+### Priority 1 — First user-facing extensions
+- [ ] Optional manual push-to-talk voice input/output.
+- [ ] Clear microphone state, mute, and stop controls.
+- [ ] User-selected image inspection for Holopad.
+- [ ] Clear distinction between visual observation and uncertain inference.
+
+### Priority 2 — Useful capabilities
+- [ ] Local wake phrase.
+- [ ] Quiet hours and balanced initiative.
+- [ ] User-approved routines.
+- [ ] Workshop diagrams and parts lists.
+- [ ] Basic interactive 3D scene.
+
+### Priority 3 — Hardware and integrations
+- [ ] Home Assistant evaluation.
+- [ ] One low-risk smart-light integration.
+- [ ] Spotify and PlayStation feasibility review.
+- [ ] Live camera session for Holopad.
+- [ ] Projector calibration and physical mat prototype.
+
+Do not treat backlog items as permission to skip dependencies. A feature moves forward only when its prerequisites and tests are satisfied.
+
+## Learning notebook format
+
+For each coding session, add a dated note under the existing learning area using this structure:
+
+### Session: [short title]
+- **Goal:** what we are building.
+- **Why it matters:** where it fits into Riley.
+- **New concepts:** plain-language explanations.
+- **Files changed:** exact paths.
+- **What changed:** short summary.
+- **Tests:** commands run and actual results.
+- **What I learned:** the user's own explanation or notes.
+- **Challenge:** one small optional exercise.
+- **Next step:** the next smallest task.
+
+Keep explanations beginner-friendly. Introduce only the Python concepts needed for the current task. Do not claim a lesson is completed until the user has had a chance to understand and practice it.
+
+## Working agreement
+
+- Work on feature branches, not directly on `main`.
+- Keep Home and Holopad optional; Core must run without their hardware or packages.
+- No broad shell, filesystem, camera, or device permissions.
+- No self-granted permissions or autonomous live-code changes.
+- Do not store raw ambient audio or camera footage by default.
+- No purchases are required for current milestones.
+- No merge or pull request until the user has reviewed the changes.
+- Report clearly whether a change is documentation, code, tested code, or an untested proposal.
+
+## Next action
+
+When the user is back at the desktop, begin with the first desktop session checklist. Until then, remote work should remain limited to documentation, design review, and safe repository inspection.
