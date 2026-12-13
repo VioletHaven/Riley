@@ -198,4 +198,10 @@ class TrustedApprovalController:
             raise PermissionError("The current gateway decision does not require approval")
         if self._confirm(request, decision) is not True:
             raise PermissionError("Trusted UI confirmation was not granted")
-        return self._store._issue(request, decision)
+        # The UI may remain open while policy or capability state changes.
+        # Re-evaluate after the user responds so stale approval cannot survive
+        # a policy change during the confirmation dialog.
+        refreshed = self._gateway.evaluate(request)
+        if refreshed.decision != "ask" or refreshed.requires_approval is not True:
+            raise PermissionError("The request is no longer eligible for approval")
+        return self._store._issue(request, refreshed)
