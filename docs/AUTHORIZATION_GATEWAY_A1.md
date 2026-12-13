@@ -38,6 +38,21 @@ The existing Core has a separate one-time file-write preview token tied to the e
 
 This first step gives us a small, testable place to validate capability names, arguments, request lifetime, and workspace scope without changing the running application.
 
+## Test coverage in this milestone
+
+The new test module covers:
+
+- allowed in-workspace read decisions;
+- write requests returning `ask`, without creating a file;
+- path traversal denial;
+- unknown and disabled capability denial;
+- missing, extra, and incorrectly typed arguments;
+- expired and future-dated requests;
+- empty target rejection;
+- duplicate capability registration rejection.
+
+The test suite is also included in the GitHub Actions regression workflow. These tests verify the decision layer only; they do not prove that Core execution routes use it.
+
 ## Run the tests
 
 From the repository root:
