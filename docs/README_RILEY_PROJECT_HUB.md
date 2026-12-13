@@ -17,7 +17,7 @@ Development pace: moderate, one small tested milestone at a time.
 | Area | Status | Next meaningful step |
 |---|---|---|
 | Riley Core | Existing prototype | Verify local copy and run baseline tests (A0). |
-| Shared authorization gateway | Isolated decision, approval, and audited-decision prototypes; 104 GitHub Actions tests passing; not integrated | Design trusted UI approval and route one read-only Core operation through the gateway after local baseline. |
+| Shared authorization gateway | Isolated decision, approval, and audited-decision prototypes; 105 GitHub Actions tests passing; not integrated | Design trusted UI approval and route one read-only Core operation through the gateway after local baseline. |
 | Riley Desktop | Existing interface | Preserve its behavior while Core foundations are improved. |
 | Riley Home voice | Design only | Complete Core baseline, then optional manual push-to-talk layer. |
 | Home initiative and routines | Design only | Wait until voice and authorization foundations are ready. |
@@ -56,7 +56,7 @@ These are not yet the runtime authorization gateway. They do not execute actions
 GitHub Actions runs Python syntax checks, the Python regression suite, and JavaScript syntax checks for the browser interfaces.
 
 - The Home/Holopad planning branch passed all checks on its latest validated planning commit.
-- The authorization prototype branch passed all checks with **104 Python tests**: 42 existing tests, 20 decision-layer tests, 19 approval tests, 16 audit tests, and 7 audited-gateway tests. The successful run is [GitHub Actions run 49053407409](https://github.com/VioletHaven/Riley/actions/runs/49053407409).
+- The authorization prototype branch passed all checks with **105 Python tests**: 42 existing tests, 20 decision-layer tests, 20 approval tests, 16 audit tests, and 7 audited-gateway tests. The latest approval-policy revalidation change is being checked by GitHub Actions.
 - The first workflow run exposed a faulty JavaScript extraction pattern; it was corrected, and the corrected workflow passed.
 - These are GitHub-hosted Linux checks. They do not replace running Riley on the user's computer or checking the local working tree.
 
