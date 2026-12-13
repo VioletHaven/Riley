@@ -10,12 +10,14 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 import math
 import time
+from types import MappingProxyType
 from typing import Literal
 
 from riley.permissions import decide
 
 Decision = Literal["allow", "ask", "deny"]
 Risk = Literal["low", "medium", "high"]
+MAX_REQUEST_LIFETIME_SECONDS = 120
 
 
 @dataclass(frozen=True)
@@ -36,13 +38,26 @@ class Capability:
             raise ValueError("Capability name is required")
         if not isinstance(self.policy_action, str) or not self.policy_action.strip():
             raise ValueError("Capability policy action is required")
-        if self.required_arguments & self.optional_arguments:
+        required = frozenset(self.required_arguments)
+        optional = frozenset(self.optional_arguments)
+        if required & optional:
             raise ValueError("An argument cannot be both required and optional")
-        allowed = self.required_arguments | self.optional_arguments
-        if not set(self.argument_types).issubset(allowed):
+        if any(not isinstance(name, str) or not name for name in required | optional):
+            raise ValueError("Argument names must be non-empty strings")
+        if not isinstance(self.argument_types, Mapping):
+            raise ValueError("Argument types must be a mapping")
+        argument_types = dict(self.argument_types)
+        if not set(argument_types).issubset(required | optional):
             raise ValueError("Argument types may only describe declared arguments")
+        if any(not isinstance(value, type) for value in argument_types.values()):
+            raise ValueError("Argument type declarations must be Python types")
         if self.risk not in ("low", "medium", "high"):
             raise ValueError("Invalid capability risk")
+        if not isinstance(self.enabled, bool) or not isinstance(self.approval_required, bool):
+            raise ValueError("Capability flags must be booleans")
+        object.__setattr__(self, "required_arguments", required)
+        object.__setattr__(self, "optional_arguments", optional)
+        object.__setattr__(self, "argument_types", MappingProxyType(argument_types))
 
 
 class CapabilityRegistry:
@@ -77,6 +92,12 @@ class ActionRequest:
     created_at: float
     expires_at: float
     correlation_id: str | None = None
+
+    def __post_init__(self) -> None:
+        # Freeze the top-level argument mapping so it cannot be changed after
+        # this request object is created. Current capabilities accept strings.
+        if isinstance(self.arguments, Mapping):
+            object.__setattr__(self, "arguments", MappingProxyType(dict(self.arguments)))
 
 
 @dataclass(frozen=True)
@@ -168,6 +189,8 @@ class AuthorizationGateway:
             or request.expires_at <= request.created_at
         ):
             return self._denied(request, "Invalid request lifetime")
+        if request.expires_at - request.created_at > MAX_REQUEST_LIFETIME_SECONDS:
+            return self._denied(request, "Request lifetime is too long")
 
         now = self._clock()
         if request.created_at > now or now >= request.expires_at:
@@ -200,7 +223,11 @@ class AuthorizationGateway:
             return self._denied(request, policy.reason)
 
         decision: Decision = policy.decision
-        requires_approval = decision == "ask" or capability.approval_required
+        requires_approval = (
+            decision == "ask"
+            or capability.approval_required
+            or capability.risk in ("medium", "high")
+        )
         if requires_approval and decision == "allow":
             decision = "ask"
 
