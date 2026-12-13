@@ -38,7 +38,7 @@ class AuditedAuthorizationGateway:
             or not label.strip()
             or len(label) > 128
             or label == request.target
-            or any(character in label for character in ("/", "\\\\", ":", "\\x00", "\\n", "\\r"))
+            or any(character in label for character in ("/", "\\", ":", "\x00", "\n", "\r"))
         ):
             raise ValueError("Use a short, non-path target label for the audit record")
 
