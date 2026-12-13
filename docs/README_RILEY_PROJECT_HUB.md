@@ -56,7 +56,7 @@ These are not yet the runtime authorization gateway. They do not execute actions
 GitHub Actions runs Python syntax checks, the Python regression suite, and JavaScript syntax checks for the browser interfaces.
 
 - The Home/Holopad planning branch passed all checks on its latest validated planning commit.
-- The authorization prototype branch passed all checks with **105 Python tests**: 42 existing tests, 20 decision-layer tests, 20 approval tests, 16 audit tests, and 7 audited-gateway tests. The latest approval-policy revalidation change is being checked by GitHub Actions.
+- The authorization prototype branch passed all checks with **105 Python tests**: 42 existing tests, 20 decision-layer tests, 20 approval tests, 16 audit tests, and 7 audited-gateway tests. The successful run is [GitHub Actions run 49053581441](https://github.com/VioletHaven/Riley/actions/runs/49053581441).
 - The first workflow run exposed a faulty JavaScript extraction pattern; it was corrected, and the corrected workflow passed.
 - These are GitHub-hosted Linux checks. They do not replace running Riley on the user's computer or checking the local working tree.
 
