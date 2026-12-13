@@ -179,15 +179,22 @@ class AuthorizationGateway:
             return self._denied(request, "Request identity, source, session, and target are required")
         if not isinstance(request.arguments, Mapping):
             return self._denied(request, "Arguments must be a mapping")
-        if (
-            isinstance(request.created_at, bool)
-            or isinstance(request.expires_at, bool)
-            or not isinstance(request.created_at, (int, float))
-            or not isinstance(request.expires_at, (int, float))
-            or not math.isfinite(request.created_at)
-            or not math.isfinite(request.expires_at)
-            or request.expires_at <= request.created_at
-        ):
+
+        valid_timestamps = (
+            not isinstance(request.created_at, bool)
+            and not isinstance(request.expires_at, bool)
+            and isinstance(request.created_at, (int, float))
+            and isinstance(request.expires_at, (int, float))
+        )
+        if valid_timestamps:
+            try:
+                valid_timestamps = (
+                    math.isfinite(float(request.created_at))
+                    and math.isfinite(float(request.expires_at))
+                )
+            except (OverflowError, TypeError, ValueError):
+                valid_timestamps = False
+        if not valid_timestamps or request.expires_at <= request.created_at:
             return self._denied(request, "Invalid request lifetime")
         if request.expires_at - request.created_at > MAX_REQUEST_LIFETIME_SECONDS:
             return self._denied(request, "Request lifetime is too long")
