@@ -12,6 +12,7 @@ This folder is our running programming notebook. We learn as we build, using rea
 1. [Python basics](01-python-basics.md)
 2. Functions, arguments, and return values (upcoming)
 3. Permissions, allowlists, and deny-by-default (upcoming)
-4. Files, exceptions, and tests (upcoming)
+4. Audited decisions, immutable data, and safe path checks (new lesson)
+5. Files, exceptions, and tests (upcoming)
 
 See [glossary](00-glossary.md), [progress](progress.md), and [first challenge](challenges/challenge-01.md).
