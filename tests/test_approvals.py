@@ -172,6 +172,35 @@ class ApprovalStoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.approve(expired, expired_decision)
 
+    def test_overlong_request_cannot_be_approved(self):
+        overlong = ActionRequest(
+            request_id="request-1",
+            capability="workspace.file.write",
+            target="notes.txt",
+            arguments={"content": "hello"},
+            source="desktop",
+            session_id="session-1",
+            created_at=0.0,
+            expires_at=200.0,
+        )
+        with self.assertRaises(ValueError):
+            self.approve(overlong, self.decision)
+
+    def test_unrepresentable_timestamp_cannot_be_approved(self):
+        huge_timestamp = 10**1000
+        invalid = ActionRequest(
+            request_id="request-1",
+            capability="workspace.file.write",
+            target="notes.txt",
+            arguments={"content": "hello"},
+            source="desktop",
+            session_id="session-1",
+            created_at=huge_timestamp,
+            expires_at=huge_timestamp + 1,
+        )
+        with self.assertRaises(ValueError):
+            self.approve(invalid, self.decision)
+
     def test_controller_requires_an_approval_store(self):
         with self.assertRaises(TypeError):
             TrustedApprovalController(object())
