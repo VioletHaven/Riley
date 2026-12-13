@@ -1,0 +1,181 @@
+import threading
+import unittest
+
+from riley.authorization import ActionRequest, AuthorizationDecision
+from riley.approvals import (
+    ApprovalStore,
+    MAX_APPROVAL_LIFETIME_SECONDS,
+    TrustedApprovalController,
+)
+
+
+class FakeClock:
+    def __init__(self, value=100.0):
+        self.value = value
+
+    def __call__(self):
+        return self.value
+
+
+class ApprovalStoreTests(unittest.TestCase):
+    def setUp(self):
+        self.clock = FakeClock()
+        self.store = ApprovalStore(clock=self.clock)
+        self.controller = TrustedApprovalController(self.store)
+        self.request = self.make_request()
+        self.decision = AuthorizationDecision(
+            decision="ask",
+            request_id="request-1",
+            capability="workspace.file.write",
+            target="notes.txt",
+            reason="User approval is required",
+            requires_approval=True,
+        )
+
+    def make_request(self, *, target="notes.txt", content="hello", expires_at=200.0):
+        return ActionRequest(
+            request_id="request-1",
+            capability="workspace.file.write",
+            target=target,
+            arguments={"content": content},
+            source="desktop",
+            session_id="session-1",
+            created_at=90.0,
+            expires_at=expires_at,
+        )
+
+    def approve(self, request=None, decision=None):
+        return self.controller.approve(
+            self.request if request is None else request,
+            self.decision if decision is None else decision,
+            user_confirmed=True,
+        )
+
+    def test_explicit_user_confirmation_is_required(self):
+        with self.assertRaises(PermissionError):
+            self.controller.approve(
+                self.request,
+                self.decision,
+                user_confirmed=False,
+            )
+
+    def test_only_approval_required_decisions_can_be_approved(self):
+        denied = AuthorizationDecision(
+            decision="deny",
+            request_id="request-1",
+            capability="workspace.file.write",
+            target="notes.txt",
+            reason="Denied",
+            requires_approval=False,
+        )
+        with self.assertRaises(PermissionError):
+            self.approve(decision=denied)
+
+    def test_decision_must_match_exact_request_identity(self):
+        mismatched = AuthorizationDecision(
+            decision="ask",
+            request_id="other-request",
+            capability="workspace.file.write",
+            target="notes.txt",
+            reason="Approval required",
+            requires_approval=True,
+        )
+        with self.assertRaises(ValueError):
+            self.approve(decision=mismatched)
+
+    def test_valid_approval_is_consumed_once(self):
+        token = self.approve()
+        self.assertTrue(self.store.consume(token, self.request))
+        self.assertFalse(self.store.consume(token, self.request))
+
+    def test_changed_target_is_rejected_and_token_is_burned(self):
+        token = self.approve()
+        changed = self.make_request(target="different.txt")
+        self.assertFalse(self.store.consume(token, changed))
+        self.assertFalse(self.store.consume(token, self.request))
+
+    def test_changed_arguments_are_rejected(self):
+        token = self.approve()
+        changed = self.make_request(content="different content")
+        self.assertFalse(self.store.consume(token, changed))
+
+    def test_changed_source_is_rejected(self):
+        token = self.approve()
+        changed = ActionRequest(
+            request_id=self.request.request_id,
+            capability=self.request.capability,
+            target=self.request.target,
+            arguments=self.request.arguments,
+            source="holopad",
+            session_id=self.request.session_id,
+            created_at=self.request.created_at,
+            expires_at=self.request.expires_at,
+        )
+        self.assertFalse(self.store.consume(token, changed))
+
+    def test_expired_approval_is_rejected(self):
+        token = self.approve()
+        self.clock.value += MAX_APPROVAL_LIFETIME_SECONDS + 1
+        self.assertFalse(self.store.consume(token, self.request))
+
+    def test_request_expiry_shortens_approval_lifetime(self):
+        short_request = self.make_request(expires_at=110.0)
+        short_decision = AuthorizationDecision(
+            decision="ask",
+            request_id=short_request.request_id,
+            capability=short_request.capability,
+            target=short_request.target,
+            reason="User approval is required",
+            requires_approval=True,
+        )
+        token = self.approve(short_request, short_decision)
+        self.clock.value = 110.0
+        self.assertFalse(self.store.consume(token, short_request))
+
+    def test_invalid_token_is_rejected(self):
+        self.assertFalse(self.store.consume("not-a-valid-token", self.request))
+        self.assertFalse(self.store.consume("", self.request))
+
+    def test_raw_token_is_not_stored(self):
+        token = self.approve()
+        self.assertNotIn(token, self.store._records)
+        self.assertEqual(len(self.store._records), 1)
+
+    def test_concurrent_consumption_only_succeeds_once(self):
+        token = self.approve()
+        barrier = threading.Barrier(3)
+        results = []
+
+        def consume():
+            barrier.wait()
+            results.append(self.store.consume(token, self.request))
+
+        workers = [threading.Thread(target=consume) for _ in range(2)]
+        for worker in workers:
+            worker.start()
+        barrier.wait()
+        for worker in workers:
+            worker.join(timeout=2)
+
+        self.assertEqual(sorted(results), [False, True])
+
+    def test_expired_request_cannot_be_approved(self):
+        expired = self.make_request(expires_at=100.0)
+        expired_decision = AuthorizationDecision(
+            decision="ask",
+            request_id=expired.request_id,
+            capability=expired.capability,
+            target=expired.target,
+            reason="Approval required",
+            requires_approval=True,
+        )
+        with self.assertRaises(ValueError):
+            self.approve(expired, expired_decision)
+
+    def test_controller_requires_an_approval_store(self):
+        with self.assertRaises(TypeError):
+            TrustedApprovalController(object())
+
+
+if __name__ == "__main__":
+    unittest.main()
