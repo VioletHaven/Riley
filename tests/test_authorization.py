@@ -195,6 +195,22 @@ class AuthorizationGatewayTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             request.arguments["content"] = "later change"
 
+    def test_nested_request_arguments_are_deeply_frozen(self):
+        nested = {"options": ["one", {"enabled": True}]}
+        request = self.request(arguments=nested)
+        nested["options"][1]["enabled"] = False
+        self.assertTrue(request.arguments["options"][1]["enabled"])
+        with self.assertRaises(TypeError):
+            request.arguments["options"][1]["enabled"] = False
+        with self.assertRaises(AttributeError):
+            request.arguments["options"].append("two")
+
+    def test_request_arguments_reject_non_json_values(self):
+        with self.assertRaises(ValueError):
+            self.request(arguments={"bad": object()})
+        with self.assertRaises(ValueError):
+            self.request(arguments={1: "non-string key"})
+
     def test_duplicate_capability_registration_is_rejected(self):
         capability = Capability(
             name="workspace.file.read",
