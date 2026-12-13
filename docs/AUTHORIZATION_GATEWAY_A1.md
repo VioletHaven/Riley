@@ -1,11 +1,11 @@
 # A1 Authorization Gateway — First Code Prototype
 
-Status: isolated decision-layer prototype; not connected to Riley Core execution.
+Status: isolated authorization prototypes; not connected to Riley Core execution.
 Branch: `feature/shared-authorization-gateway`
 
-## What this adds
+## Decision layer
 
-The new `riley/authorization.py` module introduces four small pieces:
+The new `riley/authorization.py` module introduces:
 
 - `Capability`: an explicit description of one narrow action, its existing policy action, accepted arguments, and risk.
 - `CapabilityRegistry`: an in-memory allowlist. Unknown or disabled capabilities are rejected.
@@ -19,28 +19,43 @@ The first registry contains only:
 | `workspace.file.read` | `workspace.read` | Allow if the target is inside the configured workspace |
 | `workspace.file.write` | `workspace.write` | Ask; it never writes a file |
 
+The request lifetime is capped at 120 seconds. Arguments are frozen after request construction. Medium- and high-risk capabilities require approval even if their underlying policy would otherwise allow them.
+
+## One-use approval experiment
+
+The new `riley/approvals.py` module adds a separate, process-local approval store:
+
+- A `TrustedApprovalController` issues a token only after an explicit trusted-UI confirmation flag.
+- Only requests whose gateway decision is `ask` can receive an approval.
+- The token is random; only its SHA-256 hash is stored.
+- The approval is bound to a fingerprint of the full request, including capability, target, arguments, source, session, and request lifetime.
+- Tokens expire after at most 60 seconds or at the request's earlier expiry.
+- Consumption is atomic and one-use. A mismatch burns the token instead of leaving it available for another attempt.
+- The store is in memory only; restarting Riley invalidates outstanding approvals.
+
+**Trust boundary:** the controller object and its `approve` method must remain exclusively in trusted UI code. Never expose them, or a user-confirmation flag, as a model-facing tool. The approval token is not an execution token. The caller must re-evaluate policy and use a separately reviewed executor.
+
 ## Important safety boundary
 
-This is **not yet the complete authorization gateway described in the architecture**.
+These are **not yet the complete runtime authorization gateway described in the architecture**.
 
-- It does not execute file operations or device actions.
-- It does not issue, verify, or consume approvals.
-- It does not consult temporary or standing grants.
-- It does not write audit events.
-- It is not connected to HTTP routes, the browser, Home, or Holopad.
+- They do not execute file operations or device actions.
+- They do not consult temporary or standing grants.
+- They do not write audit events.
+- They are not connected to HTTP routes, the browser, Home, or Holopad.
 - The existing Core file-read and file-write protections have not been replaced or modified.
 
 An `allow` result means only that the current policy evaluator permits the request at this decision stage. It is not an execution token and must not be used to bypass the existing Core checks.
 
-## Why the prototype is isolated
+## Why the prototypes are isolated
 
 The existing Core has a separate one-time file-write preview token tied to the exact path and content, followed by path revalidation. The policy/grant modules are also not yet connected to the real file execution routes. Replacing those paths before the new design has a trusted approval controller and equivalent tests would weaken the current safety boundary.
 
-This first step gives us a small, testable place to validate capability names, arguments, request lifetime, and workspace scope without changing the running application.
+These steps give us small, testable pieces without changing the running application.
 
-## Test coverage in this milestone
+## Test coverage
 
-The new test module contains 18 focused tests covering:
+`tests/test_authorization.py` contains 18 focused tests covering:
 
 - allowed in-workspace read decisions;
 - write requests returning `ask`, without creating a file;
@@ -54,14 +69,24 @@ The new test module contains 18 focused tests covering:
 - medium/high-risk capabilities requiring approval;
 - duplicate capability registration rejection.
 
-The GitHub Actions run for this prototype passed all **58 repository tests** (40 existing tests plus 18 new authorization tests), as well as Python syntax and browser JavaScript syntax checks. These tests verify the decision layer only; they do not prove that Core execution routes use it.
+`tests/test_approvals.py` covers:
+
+- explicit confirmation and approval-required decision checks;
+- exact request identity matching;
+- one-use consumption and replay rejection;
+- target, argument, and source mismatch rejection;
+- expiry and request-expiry handling;
+- invalid tokens and token hashing;
+- concurrent consumption, ensuring only one caller succeeds.
+
+The complete suite is included in GitHub Actions. The 58-test run validated the decision layer before the approval module was added. The approval tests are now included in the branch and must pass a fresh full-suite run before this expanded prototype is called validated.
 
 ## Run the tests
 
 From the repository root:
 
 ```bash
-python -m unittest tests.test_authorization -v
+python -m unittest tests.test_authorization tests.test_approvals -v
 ```
 
 Or run the complete suite:
@@ -76,15 +101,15 @@ python -m unittest discover -s tests -v
 - A **dataclass** creates a class mainly used to hold structured data.
 - A **registry** is a controlled list of supported capabilities.
 - A **mapping** is a collection of key/value pairs, like a dictionary.
-- A **deny-by-default allowlist** means a new action is unavailable until it is explicitly registered and reviewed.
+- A **hash** is a one-way fingerprint used here to avoid storing raw approval tokens.
+- A **lock** makes token consumption atomic when multiple requests arrive at once.
 
 ## Next safe milestones
 
-1. Review the prototype and its tests.
-2. Add a separate trusted approval-controller design; do not expose approval methods to the model.
-3. Add one-use, expiring approval records bound to the exact request, with replay and mismatch tests.
-4. Add structured audit outcomes.
-5. Only after those pieces are tested, integrate one low-risk read-only Core operation while keeping the existing path checks.
-6. Migrate file writes last, preserving preview, expiry, one-time use, and immediate path revalidation.
+1. Review the decision and approval prototypes.
+2. Add structured audit outcomes.
+3. Design the trusted UI approval flow and verify it cannot be reached from model-facing tools.
+4. Only after those pieces are tested, integrate one low-risk read-only Core operation while keeping the existing path checks.
+5. Migrate file writes last, preserving preview, expiry, one-time use, and immediate path revalidation.
 
-Do not merge this branch into Core until the user has reviewed it and the integration tests demonstrate that no execution route bypasses authorization.
+Do not merge this branch into Core until the user has reviewed it and integration tests demonstrate that no execution route bypasses authorization.
