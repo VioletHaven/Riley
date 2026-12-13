@@ -34,6 +34,32 @@ class ReadPermissionsTests(unittest.TestCase):
         other = ReadPermissions(Path(self.temp.name) / "grants.sqlite3")
         self.assertTrue(other.allows_read(str(self.file)))
 
+    def test_symlink_folder_cannot_be_granted(self):
+        alias = Path(self.temp.name) / "approved-alias"
+        try:
+            alias.symlink_to(self.folder, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlinks unavailable on this platform")
+        with self.assertRaises(ValueError):
+            self.store.grant_folder(
+                str(alias),
+                trusted_user_confirmation=True,
+            )
+
+    def test_folder_beneath_symlink_parent_cannot_be_granted(self):
+        alias = Path(self.temp.name) / "parent-alias"
+        try:
+            alias.symlink_to(self.folder, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlinks unavailable on this platform")
+        nested = alias / "nested"
+        nested.mkdir()
+        with self.assertRaises(ValueError):
+            self.store.grant_folder(
+                str(nested),
+                trusted_user_confirmation=True,
+            )
+
     def test_symlink_escape_denied(self):
         self.store.grant_folder(str(self.folder), trusted_user_confirmation=True)
         link = self.folder / "outside-link.txt"
