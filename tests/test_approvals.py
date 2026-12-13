@@ -75,6 +75,20 @@ class ApprovalStoreTests(unittest.TestCase):
         self.assertEqual(decision.decision, "ask")
         self.assertTrue(self.store.consume(token, self.request))
 
+    def test_policy_is_rechecked_after_user_confirmation(self):
+        def confirm_and_change_policy(request, decision):
+            self.gateway.workspace = str(Path(self.temp.name) / "missing-workspace")
+            return True
+
+        controller = TrustedApprovalController(
+            self.store,
+            self.gateway,
+            confirm=confirm_and_change_policy,
+        )
+        with self.assertRaises(PermissionError):
+            controller.approve(self.request)
+        self.assertEqual(self.store._records, {})
+
     def test_only_current_gateway_approval_decisions_can_be_approved(self):
         read_request = ActionRequest(
             request_id="read-request",
