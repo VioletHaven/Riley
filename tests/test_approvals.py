@@ -148,7 +148,7 @@ class ApprovalStoreTests(unittest.TestCase):
 
     def test_expired_request_cannot_be_approved(self):
         expired = self.make_request(expires_at=100.0)
-        with self.assertRaises(ValueError):
+        with self.assertRaises(PermissionError):
             self.approve(expired)
 
     def test_overlong_request_cannot_be_approved(self):
@@ -162,7 +162,7 @@ class ApprovalStoreTests(unittest.TestCase):
             created_at=0.0,
             expires_at=200.0,
         )
-        with self.assertRaises(ValueError):
+        with self.assertRaises(PermissionError):
             self.approve(overlong)
 
     def test_unrepresentable_timestamp_cannot_be_approved(self):
@@ -177,7 +177,7 @@ class ApprovalStoreTests(unittest.TestCase):
             created_at=huge_timestamp,
             expires_at=huge_timestamp + 1,
         )
-        with self.assertRaises(ValueError):
+        with self.assertRaises(PermissionError):
             self.approve(invalid)
 
     def test_controller_requires_an_approval_store(self):
