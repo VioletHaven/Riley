@@ -44,10 +44,11 @@ The new test module covers:
 
 - allowed in-workspace read decisions;
 - write requests returning `ask`, without creating a file;
-- path traversal denial;
+- path traversal and symlink escape denial;
+- missing workspace denial;
 - unknown and disabled capability denial;
 - missing, extra, and incorrectly typed arguments;
-- expired, future-dated, and overlong requests (maximum lifetime: 120 seconds);
+- expired, future-dated, overlong, and unrepresentable timestamps (maximum lifetime: 120 seconds);
 - empty target rejection;
 - immutable request arguments after construction;
 - medium/high-risk capabilities requiring approval;
