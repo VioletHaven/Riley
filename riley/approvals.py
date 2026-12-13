@@ -1,9 +1,10 @@
 """One-use, in-memory approvals for the isolated Riley gateway prototype.
 
-Only a trusted UI controller should receive TrustedApprovalController.
-Never expose it, its approve method, or a trusted-confirmation flag as a
-model-facing tool. Consuming an approval does not execute an action; callers
-must re-evaluate policy and use a separately reviewed executor.
+Only trusted UI code should construct or receive TrustedApprovalController.
+Never expose it, its approve method, or its confirmation callback as a
+model-facing tool. The controller re-evaluates policy before asking the UI to
+confirm the exact request. Consuming an approval does not execute an action;
+callers must re-evaluate policy and use a separately reviewed executor.
 """
 from __future__ import annotations
 
