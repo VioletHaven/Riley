@@ -25,7 +25,9 @@ The request lifetime is capped at 120 seconds. Arguments are recursively frozen 
 
 The new `riley/approvals.py` module adds a separate, process-local approval store:
 
-- A `TrustedApprovalController` issues a token only after an explicit trusted-UI confirmation flag.
+- A `TrustedApprovalController` owns its gateway and re-evaluates the exact request at approval time.
+- It requires a trusted UI confirmation callback that receives the request and fresh gateway decision. There is no caller-supplied `user_confirmed=True` flag or caller-supplied decision object.
+- The callback must display the exact proposal and obtain a real user response; it must never be wired to model output or exposed as a model-facing tool.
 - Only requests whose gateway decision is `ask` can receive an approval.
 - The token is random; only its SHA-256 hash is stored.
 - The approval is bound to a fingerprint of the full request, including capability, target, arguments, source, session, and request lifetime.
@@ -33,7 +35,7 @@ The new `riley/approvals.py` module adds a separate, process-local approval stor
 - Consumption is atomic and one-use. A mismatch burns the token instead of leaving it available for another attempt.
 - The store is in memory only; restarting Riley invalidates outstanding approvals.
 
-**Trust boundary:** the controller object and its `approve` method must remain exclusively in trusted UI code. Never expose them, or a user-confirmation flag, as a model-facing tool. The approval token is not an execution token. The caller must re-evaluate policy and use a separately reviewed executor.
+**Trust boundary:** the controller and callback must remain exclusively in trusted UI code. The callback must be a real UI confirmation path, not a model tool or a boolean derived from model output. The controller re-evaluates policy itself. The approval token is not an execution token; a separately reviewed executor must still revalidate policy and scope.
 
 ## Structured audit experiment
 
@@ -84,10 +86,11 @@ These steps give us small, testable pieces without changing the running applicat
 - medium/high-risk capabilities requiring approval;
 - duplicate capability registration rejection.
 
-`tests/test_approvals.py` contains 16 focused tests covering:
+`tests/test_approvals.py` contains 19 focused tests covering:
 
-- explicit confirmation and approval-required decision checks;
-- exact request identity matching;
+- trusted UI callback confirmation of the exact request;
+- gateway re-evaluation inside the controller;
+- rejection of caller-supplied decision objects;
 - one-use consumption and replay rejection;
 - target, argument, and source mismatch rejection;
 - expiry and request-expiry handling;
@@ -101,14 +104,14 @@ These steps give us small, testable pieces without changing the running applicat
 
 The existing read-permission tests now also verify that a symlinked folder and a folder reached through a symlinked parent cannot receive a persistent read grant.
 
-The latest GitHub Actions run passed all **101 repository tests** (42 existing, 20 authorization, 16 approval, 16 audit, and 7 audited-gateway tests), as well as Python syntax and browser JavaScript syntax checks. The run is recorded as successful in GitHub Actions (run `49053046946`). These tests verify isolated decision, approval, and audit components only; they do not prove that Core execution routes use them. These tests verify isolated decision, approval, and audit components only; they do not prove that Core execution routes use them.
+The latest GitHub Actions run passed all **104 repository tests** (42 existing, 20 authorization, 19 approval, 16 audit, and 7 audited-gateway tests), as well as Python syntax and browser JavaScript syntax checks. The run is recorded as successful in GitHub Actions (run `49053407409`). These tests verify isolated decision, approval, and audit components only; they do not prove that Core execution routes use them.
 
 ## Run the tests
 
 From the repository root:
 
 ```bash
-python -m unittest tests.test_authorization tests.test_approvals tests.test_audit -v
+python -m unittest tests.test_authorization tests.test_approvals tests.test_audit tests.test_authorization_service -v
 ```
 
 Or run the complete suite:
