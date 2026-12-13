@@ -104,7 +104,7 @@ These steps give us small, testable pieces without changing the running applicat
 
 The existing read-permission tests now also verify that a symlinked folder and a folder reached through a symlinked parent cannot receive a persistent read grant.
 
-The latest GitHub Actions run passed all **105 repository tests** (42 existing, 20 authorization, 20 approval, 16 audit, and 7 audited-gateway tests), as well as Python syntax and browser JavaScript syntax checks. The run is recorded as successful in GitHub Actions (run `49053581441`). These tests verify isolated decision, approval, and audit components only; they do not prove that Core execution routes use them.
+The latest GitHub Actions run passed all **113 repository tests** (50 existing, 20 authorization, 20 approval, 16 audit, and 7 audited-gateway tests), as well as Python syntax and browser JavaScript syntax checks. The run is recorded as successful in GitHub Actions (run `49053736262`). These tests verify isolated decision, approval, and audit components only; they do not prove that Core execution routes use them.
 
 ## Run the tests
 
