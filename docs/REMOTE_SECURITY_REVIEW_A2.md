@@ -17,6 +17,10 @@ The gateway branch now:
 - rejects the selected folder if it or any parent component traverses a symlink;
 - has regression tests for a symlinked folder and a folder beneath a symlinked parent.
 
+### Local HTTP session and origin checks
+
+The Core handler's exact Host and Origin allowlists now derive the port from the server instance instead of hard-coding 8765 in the handler. The production entry point still binds to 127.0.0.1:8765; deriving the port also allows the HTTP tests to use an ephemeral loopback port without weakening the exact host/origin match. Regression tests now exercise authenticated local GET and POST, missing session cookies, missing Origin, cross-origin requests, invalid Host values, and ensure rejected POST requests never call the model provider.
+
 ### Audited authorization decisions
 
 `riley/authorization_service.py` provides a narrow wrapper around the isolated decision gateway:
@@ -57,12 +61,12 @@ The repository's GitHub Actions tests do not validate the user's local Windows i
 
 ## Current verification
 
-GitHub Actions run `49053581441` completed successfully:
+GitHub Actions run `49053736262` completed successfully:
 - Python syntax compilation;
-- all 105 repository unit tests (including the post-confirmation policy revalidation change);
+- all 113 repository unit tests (including the post-confirmation policy revalidation change);
 - browser JavaScript syntax checks.
 
-The suite includes the symlink read-grant tests, audited authorization service tests, and controller-owned gateway re-evaluation / trusted confirmation callback tests. Passing tests are not a penetration test and do not establish that the gateway is integrated into Core.
+The suite includes symlink read-grant tests, audited authorization service tests, controller-owned gateway re-evaluation / trusted confirmation callback tests, and HTTP session/origin/host rejection tests. Passing tests are not a penetration test and do not establish that the gateway is integrated into Core.
 
 ## Safe next steps
 
