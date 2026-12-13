@@ -17,7 +17,7 @@ Development pace: moderate, one small tested milestone at a time.
 | Area | Status | Next meaningful step |
 |---|---|---|
 | Riley Core | Existing prototype | Verify local copy and run baseline tests (A0). |
-| Shared authorization gateway | Isolated A1 decision and one-use approval prototypes on its own branch; not integrated | Design audit outcomes and trusted UI wiring, then integrate one read-only operation (A2). |
+| Shared authorization gateway | Isolated decision, one-use approval, and audit prototypes on its own branch; not integrated | Connect the trusted UI and audit recorder, then integrate one read-only operation (A2). |
 | Riley Desktop | Existing interface | Preserve its behavior while Core foundations are improved. |
 | Riley Home voice | Design only | Complete Core baseline, then optional manual push-to-talk layer. |
 | Home initiative and routines | Design only | Wait until voice and authorization foundations are ready. |
@@ -37,21 +37,22 @@ Development pace: moderate, one small tested milestone at a time.
 
 ## Remote implementation experiment
 
-The first authorization code prototypes are isolated on [`feature/shared-authorization-gateway`](https://github.com/VioletHaven/Riley/tree/feature/shared-authorization-gateway).
+The authorization and audit prototypes are isolated on [`feature/shared-authorization-gateway`](https://github.com/VioletHaven/Riley/tree/feature/shared-authorization-gateway).
 
 - `riley/authorization.py` defines a narrow capability registry, action request, decision result, and policy evaluator.
 - `riley/approvals.py` adds a short-lived, one-use approval token store bound to the exact request.
-- `tests/test_authorization.py` and `tests/test_approvals.py` test the isolated decision and approval components.
+- `riley/audit.py` adds a metadata-only SQLite audit log with an append/list API.
+- `tests/test_authorization.py`, `tests/test_approvals.py`, and `tests/test_audit.py` test the isolated components.
 - [A1 prototype notes](https://github.com/VioletHaven/Riley/blob/feature/shared-authorization-gateway/docs/AUTHORIZATION_GATEWAY_A1.md) explain the design, tests, and limitations.
 
-These are not yet the runtime authorization gateway. They do not execute actions, consult existing grants, write audit events, or connect to Core routes. The approval controller is not connected to an actual trusted UI. It must never be exposed to model-facing tools. Existing Core protections remain unchanged.
+These are not yet the runtime authorization gateway. They do not execute actions or consult existing grants. The approval controller is not connected to an actual trusted UI, and the audit log is not connected to Core routes. Neither should be exposed to model-facing tools. Existing Core protections remain unchanged.
 
 ## Remote validation
 
 GitHub Actions runs Python syntax checks, the Python regression suite, and JavaScript syntax checks for the browser interfaces.
 
 - The Home/Holopad planning branch passed all checks on its latest validated planning commit.
-- The authorization prototype branch passed all checks with **74 Python tests**: 40 existing tests, 18 decision-layer tests, and 16 approval tests.
+- The authorization prototype branch passed all checks with **89 Python tests**: 40 existing tests, 18 decision-layer tests, 16 approval tests, and 15 audit tests.
 - The first workflow run exposed a faulty JavaScript extraction pattern; it was corrected, and the corrected workflow passed.
 - These are GitHub-hosted Linux checks. They do not replace running Riley on the user's computer or checking the local working tree.
 
@@ -79,7 +80,8 @@ If local files differ from GitHub, stop and reconcile the differences before ove
 - [ ] Map Core message, memory, and file-access paths.
 - [x] Build and remotely test the isolated A1 authorization decision prototype.
 - [x] Build and remotely test one-use, request-bound approval tokens.
-- [ ] Connect approval to a trusted UI and add structured audit outcomes.
+- [x] Build and remotely test the metadata-only audit log prototype.
+- [ ] Connect approval to a trusted UI and connect audit events to real actions.
 - [ ] Integrate one low-risk read-only operation through the gateway.
 - [ ] Preserve and test existing file-write preview safeguards during any later migration.
 
