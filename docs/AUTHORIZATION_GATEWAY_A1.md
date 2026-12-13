@@ -1,6 +1,6 @@
 # A1 Authorization Gateway — First Code Prototype
 
-Status: isolated authorization prototypes; not connected to Riley Core execution.
+Status: isolated authorization and audit prototypes; not connected to Riley Core execution.
 Branch: `feature/shared-authorization-gateway`
 
 ## Decision layer
@@ -35,14 +35,28 @@ The new `riley/approvals.py` module adds a separate, process-local approval stor
 
 **Trust boundary:** the controller object and its `approve` method must remain exclusively in trusted UI code. Never expose them, or a user-confirmation flag, as a model-facing tool. The approval token is not an execution token. The caller must re-evaluate policy and use a separately reviewed executor.
 
+## Structured audit experiment
+
+The new `riley/audit.py` module adds a separate SQLite audit log with a deliberately limited metadata-only event model.
+
+- Records request ID, capability, safe target label, source, decision, status, reason code, timestamp, and optional duration/correlation ID.
+- Does not define fields for prompts, file contents, arguments, audio, images, credentials, or approval tokens.
+- Requires callers to provide a short, user-safe target label.
+- Validates decisions and status values, field lengths, timestamps, and durations.
+- Exposes append and list operations only; duplicate event IDs are rejected.
+- Uses a file-backed SQLite database so records persist across instances.
+
+This audit log is not yet connected to authorization decisions or action execution. It is a tested storage prototype, not proof that every Riley action is currently audited.
+
 ## Important safety boundary
 
 These are **not yet the complete runtime authorization gateway described in the architecture**.
 
 - They do not execute file operations or device actions.
 - They do not consult temporary or standing grants.
-- They do not write audit events.
-- They are not connected to HTTP routes, the browser, Home, or Holopad.
+- The approval controller is not connected to an actual trusted UI.
+- The audit log is not connected to Core routes.
+- They are not connected to the browser, Home, or Holopad.
 - The existing Core file-read and file-write protections have not been replaced or modified.
 
 An `allow` result means only that the current policy evaluator permits the request at this decision stage. It is not an execution token and must not be used to bypass the existing Core checks.
@@ -80,14 +94,16 @@ These steps give us small, testable pieces without changing the running applicat
 - overlong and unrepresentable request rejection;
 - concurrent consumption, ensuring only one caller succeeds.
 
-The full GitHub Actions run passed all **74 repository tests** (40 existing, 18 authorization, and 16 approval tests), as well as Python syntax and browser JavaScript syntax checks. These tests verify isolated decision and approval components only; they do not prove that Core execution routes use them.
+`tests/test_audit.py` covers persistence, ordering, duplicate IDs, input validation, metadata-only fields, and bounded listing.
+
+The 74-test run validated the decision and approval prototypes before the audit module was added. The audit tests are now included in the branch and must pass a fresh full-suite run before the expanded set of prototypes is called validated.
 
 ## Run the tests
 
 From the repository root:
 
 ```bash
-python -m unittest tests.test_authorization tests.test_approvals -v
+python -m unittest tests.test_authorization tests.test_approvals tests.test_audit -v
 ```
 
 Or run the complete suite:
@@ -104,12 +120,13 @@ python -m unittest discover -s tests -v
 - A **mapping** is a collection of key/value pairs, like a dictionary.
 - A **hash** is a one-way fingerprint used here to avoid storing raw approval tokens.
 - A **lock** makes token consumption atomic when multiple requests arrive at once.
+- A **database table** stores related records in rows with named columns.
 
 ## Next safe milestones
 
-1. Review the decision and approval prototypes.
-2. Add structured audit outcomes.
-3. Design the trusted UI approval flow and verify it cannot be reached from model-facing tools.
+1. Review the decision, approval, and audit prototypes.
+2. Design the trusted UI approval flow and verify it cannot be reached from model-facing tools.
+3. Connect the audit recorder to the gateway/executor with safe reason codes and redacted target labels.
 4. Only after those pieces are tested, integrate one low-risk read-only Core operation while keeping the existing path checks.
 5. Migrate file writes last, preserving preview, expiry, one-time use, and immediate path revalidation.
 
