@@ -21,8 +21,7 @@ class HttpSmokeTests(unittest.TestCase):
         cls.port=cls.server.server_port
         cls.thread=threading.Thread(target=cls.server.serve_forever,daemon=True)
         cls.thread.start()
-        # Handler's Host and Origin checks intentionally pin production port 8765.
-        # Use mock headers in direct unit tests for non-default ephemeral test port.
+        # Host and Origin checks are pinned to this server's actual loopback port.
     @classmethod
     def tearDownClass(cls):
         cls.server.shutdown()
@@ -54,6 +53,82 @@ class HttpSmokeTests(unittest.TestCase):
         status,_,body=self.request("GET","/api/history")
         self.assertEqual(status,403)
         self.assertIn(b"Open Riley",body)
+
+    def session_cookie(self):
+        status, headers, _ = self.request("GET", "/")
+        self.assertEqual(status, 200)
+        return headers["Set-Cookie"].split(";", 1)[0]
+
+    def test_authenticated_get_requires_same_origin_fetch(self):
+        cookie = self.session_cookie()
+        status, _, _ = self.request(
+            "GET",
+            "/api/history",
+            headers={"Cookie": cookie, "Sec-Fetch-Site": "cross-site"},
+        )
+        self.assertEqual(status, 403)
+
+    def test_authenticated_get_rejects_invalid_host(self):
+        cookie = self.session_cookie()
+        status, _, _ = self.request(
+            "GET",
+            "/api/history",
+            headers={"Cookie": cookie, "Host": "attacker.invalid"},
+        )
+        self.assertEqual(status, 400)
+
+    def test_post_requires_session_cookie(self):
+        origin = f"http://127.0.0.1:{self.port}"
+        status, _, _ = self.request(
+            "POST",
+            "/api/chat",
+            {"message": "hello"},
+            headers={"Origin": origin},
+        )
+        self.assertEqual(status, 400)
+
+    def test_post_rejects_cross_origin_with_valid_session(self):
+        cookie = self.session_cookie()
+        with patch.object(self.core, "model_request") as model:
+            status, _, _ = self.request(
+                "POST",
+                "/api/chat",
+                {"message": "hello"},
+                headers={"Cookie": cookie, "Origin": "https://attacker.invalid"},
+            )
+        self.assertEqual(status, 400)
+        model.assert_not_called()
+
+    def test_post_rejects_invalid_host_with_valid_session(self):
+        cookie = self.session_cookie()
+        origin = f"http://127.0.0.1:{self.port}"
+        with patch.object(self.core, "model_request") as model:
+            status, _, _ = self.request(
+                "POST",
+                "/api/chat",
+                {"message": "hello"},
+                headers={
+                    "Cookie": cookie,
+                    "Origin": origin,
+                    "Host": "attacker.invalid",
+                },
+            )
+        self.assertEqual(status, 400)
+        model.assert_not_called()
+
+    def test_authenticated_local_post_reaches_mock_provider(self):
+        cookie = self.session_cookie()
+        origin = f"http://127.0.0.1:{self.port}"
+        with patch.object(self.core, "model_request", return_value="safe test reply") as model:
+            status, _, body = self.request(
+                "POST",
+                "/api/chat",
+                {"message": "hello"},
+                headers={"Cookie": cookie, "Origin": origin},
+            )
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["reply"], "safe test reply")
+        model.assert_called_once()
 
     def test_file_write_requires_preview_token(self):
         c=self.core
