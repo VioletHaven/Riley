@@ -47,8 +47,10 @@ The new test module covers:
 - path traversal denial;
 - unknown and disabled capability denial;
 - missing, extra, and incorrectly typed arguments;
-- expired and future-dated requests;
+- expired, future-dated, and overlong requests (maximum lifetime: 120 seconds);
 - empty target rejection;
+- immutable request arguments after construction;
+- medium/high-risk capabilities requiring approval;
 - duplicate capability registration rejection.
 
 The test suite is also included in the GitHub Actions regression workflow. These tests verify the decision layer only; they do not prove that Core execution routes use it.
