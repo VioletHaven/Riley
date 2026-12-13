@@ -69,7 +69,7 @@ These steps give us small, testable pieces without changing the running applicat
 - medium/high-risk capabilities requiring approval;
 - duplicate capability registration rejection.
 
-`tests/test_approvals.py` covers:
+`tests/test_approvals.py` contains 16 focused tests covering:
 
 - explicit confirmation and approval-required decision checks;
 - exact request identity matching;
@@ -77,9 +77,10 @@ These steps give us small, testable pieces without changing the running applicat
 - target, argument, and source mismatch rejection;
 - expiry and request-expiry handling;
 - invalid tokens and token hashing;
+- overlong and unrepresentable request rejection;
 - concurrent consumption, ensuring only one caller succeeds.
 
-The complete suite is included in GitHub Actions. The 58-test run validated the decision layer before the approval module was added. The approval tests are now included in the branch and must pass a fresh full-suite run before this expanded prototype is called validated.
+The full GitHub Actions run passed all **74 repository tests** (40 existing, 18 authorization, and 16 approval tests), as well as Python syntax and browser JavaScript syntax checks. These tests verify isolated decision and approval components only; they do not prove that Core execution routes use them.
 
 ## Run the tests
 
