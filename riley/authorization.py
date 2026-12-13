@@ -94,10 +94,33 @@ class ActionRequest:
     correlation_id: str | None = None
 
     def __post_init__(self) -> None:
-        # Freeze the top-level argument mapping so it cannot be changed after
-        # this request object is created. Current capabilities accept strings.
-        if isinstance(self.arguments, Mapping):
-            object.__setattr__(self, "arguments", MappingProxyType(dict(self.arguments)))
+        # Deep-freeze JSON-like arguments. A shallow mapping proxy is not
+        # enough: nested lists/dicts could otherwise change after approval.
+        if not isinstance(self.arguments, Mapping):
+            raise TypeError("Request arguments must be a mapping")
+        object.__setattr__(self, "arguments", _freeze_arguments(self.arguments))
+
+
+def _freeze_value(value: object) -> object:
+    if value is None or isinstance(value, (str, bool, int)):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError("Request arguments must contain finite numbers")
+        return value
+    if isinstance(value, Mapping):
+        if any(not isinstance(key, str) for key in value):
+            raise ValueError("Request argument keys must be strings")
+        return MappingProxyType({key: _freeze_value(item) for key, item in value.items()})
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze_value(item) for item in value)
+    raise ValueError("Request arguments must contain only JSON-compatible values")
+
+
+def _freeze_arguments(arguments: Mapping[str, object]) -> Mapping[str, object]:
+    if any(not isinstance(key, str) for key in arguments):
+        raise ValueError("Request argument keys must be strings")
+    return MappingProxyType({key: _freeze_value(value) for key, value in arguments.items()})
 
 
 @dataclass(frozen=True)
