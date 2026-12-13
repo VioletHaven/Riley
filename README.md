@@ -10,7 +10,7 @@ This branch, `feature/shared-authorization-gateway`, contains isolated prototype
 - Request arguments are recursively immutable; approval tokens are bound to the complete request.
 - The trusted approval controller re-evaluates the request and requires a trusted UI confirmation callback; it does not accept a caller-supplied decision or boolean confirmation flag.
 - The audited gateway records allow/ask/deny metadata and fails closed if the audit write fails.
-- GitHub Actions passed 105 repository tests, Python syntax checks, and browser JavaScript syntax checks.
+- GitHub Actions passed 113 repository tests, Python syntax checks, and browser JavaScript syntax checks.
 - The prototype is not connected to Core's real file routes and does not execute actions.
 - Existing Core read/write safeguards remain unchanged.
 - Do not merge this branch until the trusted UI boundary and runtime integration have been reviewed and tested.
