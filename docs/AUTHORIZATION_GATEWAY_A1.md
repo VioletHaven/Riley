@@ -19,7 +19,7 @@ The first registry contains only:
 | `workspace.file.read` | `workspace.read` | Allow if the target is inside the configured workspace |
 | `workspace.file.write` | `workspace.write` | Ask; it never writes a file |
 
-The request lifetime is capped at 120 seconds. Arguments are frozen after request construction. Medium- and high-risk capabilities require approval even if their underlying policy would otherwise allow them.
+The request lifetime is capped at 120 seconds. Arguments are recursively frozen after request construction; only JSON-compatible values with string keys are accepted. This prevents nested lists or dictionaries from changing after an approval fingerprint is created. Medium- and high-risk capabilities require approval even if their underlying policy would otherwise allow them.
 
 ## One-use approval experiment
 
@@ -69,7 +69,7 @@ These steps give us small, testable pieces without changing the running applicat
 
 ## Test coverage
 
-`tests/test_authorization.py` contains 18 focused tests covering:
+`tests/test_authorization.py` contains 20 focused tests covering:
 
 - allowed in-workspace read decisions;
 - write requests returning `ask`, without creating a file;
@@ -79,7 +79,8 @@ These steps give us small, testable pieces without changing the running applicat
 - missing, extra, and incorrectly typed arguments;
 - expired, future-dated, overlong, and unrepresentable timestamps (maximum lifetime: 120 seconds);
 - empty target rejection;
-- immutable request arguments after construction;
+- deeply immutable request arguments, including nested dictionaries/lists;
+- rejection of non-JSON values and non-string argument keys;
 - medium/high-risk capabilities requiring approval;
 - duplicate capability registration rejection.
 
@@ -96,7 +97,7 @@ These steps give us small, testable pieces without changing the running applicat
 
 `tests/test_audit.py` contains 15 tests covering persistence, ordering, duplicate IDs, input validation, metadata-only fields, and bounded listing.
 
-The latest GitHub Actions run passed all **89 repository tests** (40 existing, 18 authorization, 16 approval, and 15 audit tests), as well as Python syntax and browser JavaScript syntax checks. These tests verify isolated decision, approval, and audit components only; they do not prove that Core execution routes use them.
+The latest GitHub Actions run passed all **91 repository tests** (40 existing, 20 authorization, 16 approval, and 15 audit tests), as well as Python syntax and browser JavaScript syntax checks. The run is recorded as successful in GitHub Actions (run `49052494801`). These tests verify isolated decision, approval, and audit components only; they do not prove that Core execution routes use them. These tests verify isolated decision, approval, and audit components only; they do not prove that Core execution routes use them.
 
 ## Run the tests
 
