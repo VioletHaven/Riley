@@ -43,9 +43,7 @@ class ApprovalStoreTests(unittest.TestCase):
             expires_at=expires_at,
         )
 
-    def approve(self, request=None, decision=None):
-        if decision is not None:
-            raise TypeError("The controller no longer accepts caller-supplied decisions")
+    def approve(self, request=None):
         return self.controller.approve(
             self.request if request is None else request,
             user_confirmed=True,
@@ -55,7 +53,6 @@ class ApprovalStoreTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.controller.approve(
                 self.request,
-                self.decision,
                 user_confirmed=False,
             )
 
@@ -118,15 +115,7 @@ class ApprovalStoreTests(unittest.TestCase):
 
     def test_request_expiry_shortens_approval_lifetime(self):
         short_request = self.make_request(expires_at=110.0)
-        short_decision = AuthorizationDecision(
-            decision="ask",
-            request_id=short_request.request_id,
-            capability=short_request.capability,
-            target=short_request.target,
-            reason="User approval is required",
-            requires_approval=True,
-        )
-        token = self.approve(short_request, short_decision)
+        token = self.approve(short_request)
         self.clock.value = 110.0
         self.assertFalse(self.store.consume(token, short_request))
 
@@ -159,16 +148,8 @@ class ApprovalStoreTests(unittest.TestCase):
 
     def test_expired_request_cannot_be_approved(self):
         expired = self.make_request(expires_at=100.0)
-        expired_decision = AuthorizationDecision(
-            decision="ask",
-            request_id=expired.request_id,
-            capability=expired.capability,
-            target=expired.target,
-            reason="Approval required",
-            requires_approval=True,
-        )
         with self.assertRaises(ValueError):
-            self.approve(expired, expired_decision)
+            self.approve(expired)
 
     def test_overlong_request_cannot_be_approved(self):
         overlong = ActionRequest(
@@ -182,7 +163,7 @@ class ApprovalStoreTests(unittest.TestCase):
             expires_at=200.0,
         )
         with self.assertRaises(ValueError):
-            self.approve(overlong, self.decision)
+            self.approve(overlong)
 
     def test_unrepresentable_timestamp_cannot_be_approved(self):
         huge_timestamp = 10**1000
@@ -197,11 +178,15 @@ class ApprovalStoreTests(unittest.TestCase):
             expires_at=huge_timestamp + 1,
         )
         with self.assertRaises(ValueError):
-            self.approve(invalid, self.decision)
+            self.approve(invalid)
 
     def test_controller_requires_an_approval_store(self):
         with self.assertRaises(TypeError):
             TrustedApprovalController(object(), self.gateway)
+
+    def test_controller_requires_its_own_gateway(self):
+        with self.assertRaises(TypeError):
+            TrustedApprovalController(self.store, object())
 
 
 if __name__ == "__main__":
