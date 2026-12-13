@@ -1,0 +1,144 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from riley.authorization import (
+    ActionRequest,
+    AuthorizationGateway,
+    Capability,
+    CapabilityRegistry,
+)
+
+
+class AuthorizationGatewayTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.workspace = Path(self.tmp.name) / "workspace"
+        self.workspace.mkdir()
+        self.gateway = AuthorizationGateway(
+            str(self.workspace),
+            clock=lambda: 100.0,
+        )
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def request(
+        self,
+        *,
+        capability="workspace.file.read",
+        target="notes.txt",
+        arguments=None,
+        created_at=90.0,
+        expires_at=110.0,
+    ):
+        return ActionRequest(
+            request_id="request-1",
+            capability=capability,
+            target=target,
+            arguments={} if arguments is None else arguments,
+            source="desktop",
+            session_id="session-1",
+            created_at=created_at,
+            expires_at=expires_at,
+        )
+
+    def test_known_workspace_read_is_allowed_by_policy(self):
+        result = self.gateway.evaluate(self.request())
+        self.assertEqual(result.decision, "allow")
+        self.assertFalse(result.requires_approval)
+        self.assertEqual(result.target, "notes.txt")
+
+    def test_workspace_write_requires_approval(self):
+        result = self.gateway.evaluate(
+            self.request(
+                capability="workspace.file.write",
+                arguments={"content": "hello"},
+            )
+        )
+        self.assertEqual(result.decision, "ask")
+        self.assertTrue(result.requires_approval)
+        self.assertFalse((self.workspace / "notes.txt").exists())
+
+    def test_path_escape_is_denied(self):
+        result = self.gateway.evaluate(self.request(target="../outside.txt"))
+        self.assertEqual(result.decision, "deny")
+        self.assertIn("outside", result.reason.lower())
+
+    def test_unknown_capability_is_denied(self):
+        result = self.gateway.evaluate(self.request(capability="computer.run_shell"))
+        self.assertEqual(result.decision, "deny")
+        self.assertEqual(result.reason, "Unknown capability")
+
+    def test_missing_required_argument_is_denied(self):
+        result = self.gateway.evaluate(
+            self.request(capability="workspace.file.write")
+        )
+        self.assertEqual(result.decision, "deny")
+        self.assertEqual(result.reason, "Missing required arguments")
+
+    def test_extra_argument_is_denied(self):
+        result = self.gateway.evaluate(
+            self.request(arguments={"unexpected": "value"})
+        )
+        self.assertEqual(result.decision, "deny")
+        self.assertEqual(result.reason, "Unsupported arguments")
+
+    def test_wrong_argument_type_is_denied(self):
+        result = self.gateway.evaluate(
+            self.request(
+                capability="workspace.file.write",
+                arguments={"content": 123},
+            )
+        )
+        self.assertEqual(result.decision, "deny")
+        self.assertIn("argument type", result.reason.lower())
+
+    def test_expired_request_is_denied(self):
+        result = self.gateway.evaluate(
+            self.request(created_at=80.0, expires_at=100.0)
+        )
+        self.assertEqual(result.decision, "deny")
+        self.assertEqual(result.reason, "Request is not currently valid")
+
+    def test_future_request_is_denied(self):
+        result = self.gateway.evaluate(
+            self.request(created_at=101.0, expires_at=120.0)
+        )
+        self.assertEqual(result.decision, "deny")
+
+    def test_empty_target_is_denied(self):
+        result = self.gateway.evaluate(self.request(target=""))
+        self.assertEqual(result.decision, "deny")
+
+    def test_disabled_capability_is_denied(self):
+        registry = CapabilityRegistry(
+            (
+                Capability(
+                    name="workspace.file.read",
+                    policy_action="workspace.read",
+                    enabled=False,
+                ),
+            )
+        )
+        gateway = AuthorizationGateway(
+            str(self.workspace),
+            registry,
+            clock=lambda: 100.0,
+        )
+        result = gateway.evaluate(self.request())
+        self.assertEqual(result.decision, "deny")
+        self.assertEqual(result.reason, "Capability is disabled")
+
+    def test_duplicate_capability_registration_is_rejected(self):
+        capability = Capability(
+            name="workspace.file.read",
+            policy_action="workspace.read",
+        )
+        registry = CapabilityRegistry((capability,))
+        with self.assertRaises(ValueError):
+            registry.register(capability)
+
+
+if __name__ == "__main__":
+    unittest.main()
