@@ -80,6 +80,16 @@ class AuditedAuthorizationGatewayTests(unittest.TestCase):
             )
         self.assertEqual(self.log.list_events(), [])
 
+    def test_target_label_rejects_windows_paths_and_control_characters(self):
+        for label in ("folder\\\\notes.txt", "C:private", "line\\nbreak", "tab\\rreturn"):
+            with self.subTest(label=label):
+                with self.assertRaises(ValueError):
+                    self.audited.evaluate(
+                        self.request(),
+                        target_label=label,
+                    )
+        self.assertEqual(self.log.list_events(), [])
+
     def test_target_label_cannot_repeat_raw_target(self):
         with self.assertRaises(ValueError):
             self.audited.evaluate(
