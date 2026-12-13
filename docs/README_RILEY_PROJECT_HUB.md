@@ -17,7 +17,7 @@ Development pace: moderate, one small tested milestone at a time.
 | Area | Status | Next meaningful step |
 |---|---|---|
 | Riley Core | Existing prototype | Verify local copy and run baseline tests (A0). |
-| Shared authorization gateway | Isolated decision, approval, and audited-decision prototypes; 101 GitHub Actions tests passing; not integrated | Design trusted UI approval and route one read-only Core operation through the gateway after local baseline. |
+| Shared authorization gateway | Isolated decision, approval, and audited-decision prototypes; 104 GitHub Actions tests passing; not integrated | Design trusted UI approval and route one read-only Core operation through the gateway after local baseline. |
 | Riley Desktop | Existing interface | Preserve its behavior while Core foundations are improved. |
 | Riley Home voice | Design only | Complete Core baseline, then optional manual push-to-talk layer. |
 | Home initiative and routines | Design only | Wait until voice and authorization foundations are ready. |
@@ -40,7 +40,7 @@ Development pace: moderate, one small tested milestone at a time.
 The authorization and audit prototypes are isolated on [`feature/shared-authorization-gateway`](https://github.com/VioletHaven/Riley/tree/feature/shared-authorization-gateway).
 
 - `riley/authorization.py` defines a narrow capability registry, action request, decision result, and policy evaluator.
-- `riley/approvals.py` adds a short-lived, one-use approval token store bound to the exact request.
+- `riley/approvals.py` adds a short-lived, one-use approval token store bound to the exact request. Its controller re-evaluates requests itself and requires a trusted UI confirmation callback rather than accepting a caller-supplied decision or boolean confirmation flag.
 - `riley/audit.py` adds a metadata-only SQLite audit log with an append/list API.
 - `riley/authorization_service.py` records allow/ask/deny decisions before returning them; audit failures propagate (fail closed).
 - Request arguments are recursively immutable, and unsupported non-JSON values are rejected.
@@ -56,7 +56,7 @@ These are not yet the runtime authorization gateway. They do not execute actions
 GitHub Actions runs Python syntax checks, the Python regression suite, and JavaScript syntax checks for the browser interfaces.
 
 - The Home/Holopad planning branch passed all checks on its latest validated planning commit.
-- The authorization prototype branch passed all checks with **101 Python tests**: 42 existing tests, 20 decision-layer tests, 16 approval tests, 16 audit tests, and 7 audited-gateway tests. The successful run is [GitHub Actions run 49053046946](https://github.com/VioletHaven/Riley/actions/runs/49053046946).
+- The authorization prototype branch passed all checks with **104 Python tests**: 42 existing tests, 20 decision-layer tests, 19 approval tests, 16 audit tests, and 7 audited-gateway tests. The successful run is [GitHub Actions run 49053407409](https://github.com/VioletHaven/Riley/actions/runs/49053407409).
 - The first workflow run exposed a faulty JavaScript extraction pattern; it was corrected, and the corrected workflow passed.
 - These are GitHub-hosted Linux checks. They do not replace running Riley on the user's computer or checking the local working tree.
 
