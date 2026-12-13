@@ -1,9 +1,9 @@
 # Riley Core — Integration and Safety Review
 
-Review date: 2026-12-12
+Review date: 2026-12-13
 Reviewed branch: `feature/balanced-autonomy-foundation`
 Purpose: identify integration work before adding Riley Home or Holopad capabilities.
-This is a source review, not a runtime test or penetration test.
+This is a source review, not a runtime test or penetration test. The separate A2 review records subsequent remote changes and findings.
 
 ## Scope reviewed
 
@@ -15,6 +15,10 @@ This is a source review, not a runtime test or penetration test.
 - `tests/test_permissions.py`
 
 ## Findings
+
+### 0. Persistent read-grant folder symlink check — fixed on the isolated gateway branch
+
+A follow-up source review found that ReadPermissions.grant_folder() resolved the selected path before checking is_symlink(). The check therefore inspected the resolved destination rather than the user's original path. The isolated gateway branch now compares the normalized input path with its canonical resolved destination and rejects symlinked folders or symlinked parent components. Regression tests cover both cases. This fix is not merged into the user's local Core branch.
 
 ### 1. The policy modules are not yet the single runtime authorization gateway
 
@@ -66,6 +70,10 @@ The reviewed tests cover policy decisions, path traversal, symlink escape where 
 4. Integrate one existing workspace operation through the gateway while preserving existing protections.
 5. Only after tests pass, expose narrow Home or Holopad actions through the same gateway.
 6. Add optional voice adapters independently; voice must not bypass authorization.
+
+## Follow-up remote prototype status
+
+The isolated feature/shared-authorization-gateway branch now contains a typed capability/decision prototype, deeply immutable request arguments, one-use request-bound approval tokens, metadata-only audit storage, and an audited decision wrapper that fails closed if the audit write fails. GitHub Actions run 49053046946 passed 101 tests. These pieces still do not replace Core route checks or provide a trusted browser approval boundary. See REMOTE_SECURITY_REVIEW_A2.md on that branch for remaining risks.
 
 ## Limitations of this review
 
