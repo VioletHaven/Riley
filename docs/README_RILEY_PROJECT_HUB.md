@@ -1,8 +1,8 @@
 # Riley Project Hub
 
-Status date: 2026-12-12
+Status date: 2026-12-13
 Working branch for Home/Holopad planning: `feature/riley-home-blueprint`
-Current scope: documentation and planning only; no new executable code has been added on this branch.
+Current scope: documentation and planning only; no new executable Riley code has been added on this branch.
 Current available budget: $0.
 Development pace: moderate, one small tested milestone at a time.
 
@@ -35,6 +35,16 @@ Development pace: moderate, one small tested milestone at a time.
 - [Riley Home blueprint](RILEY_HOME_BLUEPRINT.md) — voice, initiative, routines, privacy, and home-device integration.
 - [Home H1 voice design](RILEY_HOME_H1_VOICE_DESIGN.md) — first manual voice milestone.
 - [Holopad technical design](RILEY_HOLOPAD_TECHNICAL_DESIGN.md) — object inspection, workshop guidance, visuals, and projection.
+
+## Remote validation
+
+GitHub Actions now runs the existing validation workflow on this branch as well as the Core development branches:
+
+- Python syntax compilation: `python -m compileall -q riley tests`
+- Python regression suite: `python -m unittest discover -s tests -v`
+- Browser JavaScript syntax checks: extracts inline scripts from both HTML interfaces and checks them with Node.js.
+
+The first run on this branch passed Python syntax and all 40 Python tests. It exposed a bug in the workflow's script-extraction regular expression; that workflow check has been corrected. The corrected workflow is committed, but its successful rerun still needs confirmation. A green remote CI run does not replace testing Riley on the user's computer.
 
 ## First desktop session checklist
 
@@ -115,4 +125,4 @@ Keep explanations beginner-friendly. Introduce only the Python concepts needed f
 
 ## Next action
 
-When the user is back at the desktop, begin with the first desktop session checklist. Until then, remote work should remain limited to documentation, design review, and safe repository inspection.
+When the user is back at the desktop, begin with the first desktop session checklist. Until then, remote work should remain limited to documentation, design review, repository inspection, and changes that can be validated safely in GitHub Actions.
