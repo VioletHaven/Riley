@@ -17,7 +17,7 @@ Development pace: moderate, one small tested milestone at a time.
 | Area | Status | Next meaningful step |
 |---|---|---|
 | Riley Core | Existing prototype | Verify local copy and run baseline tests (A0). |
-| Shared authorization gateway | Isolated decision, one-use approval, and audit prototypes on its own branch; not integrated | Connect the trusted UI and audit recorder, then integrate one read-only operation (A2). |
+| Shared authorization gateway | Isolated decision, approval, and audited-decision prototypes; 101 GitHub Actions tests passing; not integrated | Design trusted UI approval and route one read-only Core operation through the gateway after local baseline. |
 | Riley Desktop | Existing interface | Preserve its behavior while Core foundations are improved. |
 | Riley Home voice | Design only | Complete Core baseline, then optional manual push-to-talk layer. |
 | Home initiative and routines | Design only | Wait until voice and authorization foundations are ready. |
@@ -42,8 +42,12 @@ The authorization and audit prototypes are isolated on [`feature/shared-authoriz
 - `riley/authorization.py` defines a narrow capability registry, action request, decision result, and policy evaluator.
 - `riley/approvals.py` adds a short-lived, one-use approval token store bound to the exact request.
 - `riley/audit.py` adds a metadata-only SQLite audit log with an append/list API.
-- `tests/test_authorization.py`, `tests/test_approvals.py`, and `tests/test_audit.py` test the isolated components.
+- `riley/authorization_service.py` records allow/ask/deny decisions before returning them; audit failures propagate (fail closed).
+- Request arguments are recursively immutable, and unsupported non-JSON values are rejected.
+- Persistent read grants now reject symlinked folder selections and symlinked parent paths.
+- `tests/test_authorization.py`, `tests/test_approvals.py`, `tests/test_audit.py`, `tests/test_authorization_service.py`, and read-permission regression tests cover these additions.
 - [A1 prototype notes](https://github.com/VioletHaven/Riley/blob/feature/shared-authorization-gateway/docs/AUTHORIZATION_GATEWAY_A1.md) explain the design, tests, and limitations.
+- [A2 remote security review](https://github.com/VioletHaven/Riley/blob/feature/shared-authorization-gateway/docs/REMOTE_SECURITY_REVIEW_A2.md) records the symlink finding, remaining filesystem race/trusted-UI risks, and safe integration order.
 
 These are not yet the runtime authorization gateway. They do not execute actions or consult existing grants. The approval controller is not connected to an actual trusted UI, and the audit log is not connected to Core routes. Neither should be exposed to model-facing tools. Existing Core protections remain unchanged.
 
@@ -52,7 +56,7 @@ These are not yet the runtime authorization gateway. They do not execute actions
 GitHub Actions runs Python syntax checks, the Python regression suite, and JavaScript syntax checks for the browser interfaces.
 
 - The Home/Holopad planning branch passed all checks on its latest validated planning commit.
-- The authorization prototype branch passed all checks with **89 Python tests**: 40 existing tests, 18 decision-layer tests, 16 approval tests, and 15 audit tests.
+- The authorization prototype branch passed all checks with **101 Python tests**: 42 existing tests, 20 decision-layer tests, 16 approval tests, 16 audit tests, and 7 audited-gateway tests. The successful run is [GitHub Actions run 49053046946](https://github.com/VioletHaven/Riley/actions/runs/49053046946).
 - The first workflow run exposed a faulty JavaScript extraction pattern; it was corrected, and the corrected workflow passed.
 - These are GitHub-hosted Linux checks. They do not replace running Riley on the user's computer or checking the local working tree.
 
@@ -81,7 +85,8 @@ If local files differ from GitHub, stop and reconcile the differences before ove
 - [x] Build and remotely test the isolated A1 authorization decision prototype.
 - [x] Build and remotely test one-use, request-bound approval tokens.
 - [x] Build and remotely test the metadata-only audit log prototype.
-- [ ] Connect approval to a trusted UI and connect audit events to real actions.
+- [x] Connect isolated gateway decisions to a metadata-only audit wrapper (not Core routes).
+- [ ] Design and bind approval to a trusted UI session; do not expose approval methods to model-facing tools.
 - [ ] Integrate one low-risk read-only operation through the gateway.
 - [ ] Preserve and test existing file-write preview safeguards during any later migration.
 
@@ -137,4 +142,4 @@ Keep explanations beginner-friendly. Introduce only the Python concepts needed f
 
 ## Next action
 
-When the user is back at the desktop, begin with the first desktop session checklist. Until then, continue with isolated code prototypes, design review, repository inspection, and changes that can be validated safely in GitHub Actions.
+When the user is back at the desktop, begin with the [at-home verification checklist](AT_HOME_VERIFICATION_CHECKLIST.md). Until then, continue only with isolated code prototypes, design review, repository inspection, and changes that can be validated safely in GitHub Actions.
