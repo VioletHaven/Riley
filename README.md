@@ -1,6 +1,17 @@
 # Riley — Hybrid AI Companion
 
-Riley's original browser interface is preserved. Development of the local-first hybrid AI core happens on `feature/riley-core-v0.1`; `main` remains the original baseline.
+Riley's original browser interface is preserved. The current Core development base is `feature/balanced-autonomy-foundation`; `main` remains the original baseline.
+
+## Current experiment: shared authorization gateway
+
+This branch, `feature/shared-authorization-gateway`, contains an isolated prototype for a shared capability decision layer and one-use approval tokens.
+
+- Read the [A1 authorization prototype notes](docs/AUTHORIZATION_GATEWAY_A1.md).
+- The prototype is not connected to Core's real file routes and does not execute actions.
+- Existing Core read/write safeguards remain unchanged.
+- Do not merge this branch until the trusted UI boundary and runtime integration have been reviewed and tested.
+
+The broader Home and Holopad architecture is documented on the [Riley Home/Holopad planning branch](https://github.com/VioletHaven/Riley/tree/feature/riley-home-blueprint). Its [Project Hub](https://github.com/VioletHaven/Riley/blob/feature/riley-home-blueprint/docs/README_RILEY_PROJECT_HUB.md) links the plans and current status.
 
 ## Run the development build
 
@@ -31,6 +42,8 @@ This is a **development prototype**. It is bound to loopback, not exposed to the
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+GitHub Actions validates Python syntax, the Python regression suite, and browser JavaScript syntax on the authorization prototype branch.
 
 ### Current limitations
 
