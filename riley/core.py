@@ -170,7 +170,11 @@ class Handler(BaseHTTPRequestHandler):
         route=urlparse(self.path).path
         if route.startswith("/api/") and not self.authorized():
             return self.send_json(403,{"error":"Open Riley from the local home page first"})
-        if route.startswith("/api/") and self.headers.get("Host") not in ("127.0.0.1:8765","localhost:8765"):
+        allowed_hosts = {
+            f"127.0.0.1:{self.server.server_port}",
+            f"localhost:{self.server.server_port}",
+        }
+        if route.startswith("/api/") and self.headers.get("Host") not in allowed_hosts:
             return self.send_json(400,{"error":"Invalid host"})
         if route.startswith("/api/") and self.headers.get("Sec-Fetch-Site") not in (None,"same-origin","none"):
             return self.send_json(403,{"error":"Cross-site requests are blocked"})
@@ -200,10 +204,19 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             if not self.authorized(): raise ValueError("Session not authorized; open Riley home page first")
+            port = self.server.server_port
+            allowed_origins = {
+                f"http://127.0.0.1:{port}",
+                f"http://localhost:{port}",
+            }
+            allowed_hosts = {
+                f"127.0.0.1:{port}",
+                f"localhost:{port}",
+            }
             origin=self.headers.get("Origin")
-            if origin not in ("http://127.0.0.1:8765","http://localhost:8765"):
+            if origin not in allowed_origins:
                 raise ValueError("Requests must originate from the local Riley interface")
-            if self.headers.get("Host") not in ("127.0.0.1:8765","localhost:8765"):
+            if self.headers.get("Host") not in allowed_hosts:
                 raise ValueError("Invalid host")
             size=int(self.headers.get("Content-Length","0"))
             if not 0<size<=1100000: raise ValueError("Invalid request size")
